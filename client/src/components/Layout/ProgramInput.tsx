@@ -1,3 +1,4 @@
+import { ChevronRight, CornerDownLeft } from 'lucide-react';
 import { useLayoutEffect, useRef, type ClipboardEvent, type FormEvent, type KeyboardEvent } from 'react';
 
 interface ProgramInputProps {
@@ -60,30 +61,43 @@ const ProgramInput = ({ isNeeded, onSend }: ProgramInputProps) => {
   };
 
   return (
-    <form onSubmit={onSubmit} className="flex items-center gap-2">
-      <input
-        ref={field}
-        type="text"
-        aria-label="Program input"
-        placeholder={isNeeded ? 'Type here, press Enter' : ''}
-        onKeyDown={onKeyDown}
-        onPaste={onPaste}
-        enterKeyHint="send"
-        autoComplete="off"
-        autoCapitalize="off"
-        autoCorrect="off"
-        spellCheck={false}
-        className="flex-1 min-w-0 scroll-mb-16 bg-transparent border-b border-line text-base sm:text-sm text-snow placeholder:text-soft max-sm:placeholder:text-xs outline-none focus:border-azure"
-      />
-      <button
-        type="button"
-        onClick={() => send(true)}
-        disabled={!isNeeded}
-        title="Tell the program there is no more input (Ctrl+D)"
-        className="shrink-0 cursor-pointer rounded-full border border-line px-3 py-1 font-sans text-xs text-snow hover:bg-line focus-visible:outline-2 focus-visible:outline-azure disabled:cursor-default disabled:bg-transparent disabled:text-dim"
-      >
-        End input
-      </button>
+    <form onSubmit={onSubmit} className={`-mx-4 mt-1 border-l-2 bg-raised/70 px-3.5 py-2 ${isNeeded ? 'border-amber' : 'border-line'}`}>
+      <div className="flex items-center gap-2 text-amber">
+        <ChevronRight aria-hidden="true" className={`size-4 shrink-0 ${isNeeded ? 'motion-safe:animate-pulse' : 'opacity-40'}`} />
+        <input
+          ref={field}
+          type="text"
+          aria-label="Program input"
+          placeholder={isNeeded ? 'Type your answer' : ''}
+          onKeyDown={onKeyDown}
+          onPaste={onPaste}
+          enterKeyHint="send"
+          autoComplete="off"
+          autoCapitalize="off"
+          autoCorrect="off"
+          spellCheck={false}
+          className="min-w-0 flex-1 scroll-mb-24 bg-transparent py-0.5 text-base caret-amber outline-none placeholder:text-dim sm:text-sm"
+        />
+        <button
+          type="submit"
+          disabled={!isNeeded}
+          className="flex shrink-0 cursor-pointer items-center gap-1.5 rounded-full bg-amber px-3 py-1 font-sans text-xs font-bold text-ink hover:bg-snow focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-azure disabled:cursor-default disabled:bg-line disabled:text-soft"
+        >
+          Send <CornerDownLeft aria-hidden="true" className="size-3" />
+        </button>
+      </div>
+      <div className="mt-1 pl-6 font-sans text-xs text-soft">
+        <button
+          type="button"
+          onClick={() => send(true)}
+          disabled={!isNeeded}
+          title="Tell the program there is no more input (Ctrl+D)"
+          className="cursor-pointer rounded-sm underline decoration-dim underline-offset-2 hover:text-snow focus-visible:outline-2 focus-visible:outline-azure disabled:cursor-default disabled:opacity-60"
+        >
+          End input
+        </button>
+        <span className="max-sm:hidden"> or press Ctrl+D when there is nothing more to type</span>
+      </div>
     </form>
   );
 };

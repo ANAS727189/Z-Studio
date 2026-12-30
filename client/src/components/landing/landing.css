@@ -1,5 +1,5 @@
 .landing {
-  --edge: max(1.25rem, calc((100vw - 76rem) / 2));
+  --edge: clamp(1.25rem, 4vw, 5rem);
 
   min-height: 100vh;
   font-size: 1.0625rem;
@@ -25,8 +25,6 @@
   gap: 1rem;
   padding: 1rem var(--edge);
 }
-.landing .top-name { display: flex; align-items: center; gap: 0.6rem; font-size: 1.25rem; font-weight: 700; white-space: nowrap; }
-.landing .top-name svg { height: 1.75rem; }
 .landing .top nav { display: flex; align-items: center; gap: clamp(0.9rem, 3vw, 2rem); }
 .landing .top nav a:hover { color: var(--color-azure); }
 .landing .top-editor { color: var(--color-azure); font-weight: 600; white-space: nowrap; }
@@ -35,16 +33,22 @@
 .landing main > .hero { padding-top: clamp(1.5rem, 4vw, 3rem); }
 
 .landing h1 {
-  max-width: 21em;
-  font-size: clamp(2rem, 4.6vw, 3.5rem);
+  font-size: clamp(2.1rem, 4.4vw, 4.75rem);
   font-weight: 800;
   line-height: 1.1;
   letter-spacing: -0.02em;
   text-wrap: balance;
 }
 .landing h2 { font-size: clamp(1.6rem, 3.2vw, 2.25rem); font-weight: 750; line-height: 1.2; letter-spacing: -0.01em; text-wrap: balance; }
-.landing section > p { max-width: 42rem; margin-top: 0.9rem; color: var(--color-soft); }
-.landing section > p a:not([class]) { color: var(--color-azure); text-decoration: underline; text-underline-offset: 0.2em; }
+.landing section p { color: var(--color-soft); }
+.landing section > p { margin-top: 0.9rem; }
+
+/* The heading takes the left side and its text the right, so that a section is as wide as the page. */
+.landing .intro { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); align-items: end; gap: 1rem clamp(2rem, 5vw, 6rem); }
+.landing .intro p { max-width: 44rem; font-size: 1.125rem; }
+/* The same columns as the line trace below it. */
+.landing section:not(.hero) > .intro { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); align-items: baseline; gap: 1rem clamp(1.5rem, 4vw, 4rem); }
+.landing section p a:not([class]) { color: var(--color-azure); text-decoration: underline; text-underline-offset: 0.2em; }
 
 .landing .button-main {
   display: inline-block;
@@ -65,7 +69,7 @@
 .landing .try-programs button:hover { color: var(--color-snow); }
 .landing .try-programs button[aria-pressed='true'] { background: var(--color-line); color: var(--color-snow); }
 
-.landing .try-panes { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); height: clamp(22rem, 52vh, 32rem); }
+.landing .try-panes { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); height: clamp(22rem, 54vh, 44rem); }
 .landing .code-input { overflow: auto; }
 .landing .code-input-size { position: relative; width: max-content; min-width: 100%; min-height: 100%; }
 .landing .code-input :is(pre, textarea) { margin: 0; padding: 1rem 1.25rem; font-size: 0.875rem; line-height: 1.6; letter-spacing: 0; white-space: pre; tab-size: 2; }
@@ -115,7 +119,7 @@
 
 .landing section > img { width: 100%; height: auto; margin-top: 2rem; border-radius: 1.25rem; }
 .landing .facts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem 2.5rem; margin: 1.75rem 0 1.5rem; color: var(--color-soft); }
-.landing .contact { display: flex; flex-wrap: wrap; gap: 0.5rem 1.5rem; }
+.landing .contact { display: flex; margin-top: 1rem; flex-wrap: wrap; gap: 0.5rem 1.5rem; }
 
 .landing footer { display: flex; justify-content: space-between; gap: 1rem; margin-top: clamp(3.5rem, 8vw, 6.5rem); padding: 1.25rem var(--edge); background: var(--color-deep); color: var(--color-soft); font-size: 0.9375rem; }
 .landing footer button:hover { color: var(--color-coral); }
@@ -137,4 +141,17 @@
 }
 @media (max-width: 21rem) {
   .landing .top { font-size: 0.9375rem; }
+}
+
+@media (min-width: 80rem) {
+  .landing .code-input :is(pre, textarea) { font-size: 1rem; }
+  .landing .try-output pre { font-size: 1.1875rem; }
+  .landing .card { display: grid; grid-template-columns: 1fr 1fr; column-gap: 4rem; }
+  .landing .card > div { grid-template-columns: minmax(0, 23.5rem) minmax(0, 1fr); align-items: baseline; }
+  .landing .card > div:nth-child(2) { border-top: 0; }
+  .landing .card > div:last-child:nth-child(odd) { grid-column: 1 / -1; }
+}
+@media (max-width: 52rem) {
+  .landing .intro, .landing section:not(.hero) > .intro { grid-template-columns: minmax(0, 1fr); }
+  .landing .intro p { font-size: 1.0625rem; }
 }

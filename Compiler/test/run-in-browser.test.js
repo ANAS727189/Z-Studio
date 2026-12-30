@@ -202,7 +202,7 @@ describe('input while a program runs', () => {
     expect(worker.received.at(-1)).toEqual({ line: '5 6' });
     worker.say({ type: 'output', text: 'got 5\n' });
     worker.say({ type: 'end', error: '', seconds: 0.5 });
-    expect(ends).toEqual([{ output: 'x?\n5 6\ngot 5\n', error: '', seconds: 0.5, memoryKB: null }]);
+    expect(ends).toEqual([{ output: 'x?\n5 6\ngot 5\n', error: '', seconds: 0.5, memoryKB: null, typed: [{ start: 3, end: 7 }] }]);
     expect(worker.isAlive).toBe(true);
   });
 

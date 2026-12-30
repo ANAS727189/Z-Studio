@@ -90,7 +90,7 @@ const OutputBox: React.FC<OutputBoxProps> = ({ result, isLoading, onInput, onGoT
   };
 
   return (
-    <Card className="h-full">
+    <Card className={`h-full transition-shadow ${isWaiting ? 'ring-2 ring-amber/70' : ''}`}>
       <CardHeader>
         <div className={`flex items-center gap-2 [&_svg]:size-4 ${status.color}`}>
           {status.icon}
@@ -111,7 +111,7 @@ const OutputBox: React.FC<OutputBoxProps> = ({ result, isLoading, onInput, onGoT
             <div ref={content} className="space-y-3">
               {(result.output || result.typing) && (
                 <pre className="whitespace-pre-wrap break-words">
-                  <OutputText text={result.output} />
+                  <OutputText text={result.output} typed={result.typed} />
                   {result.typing && <ProgramInput isNeeded={isWaiting} onSend={onInput} />}
                 </pre>
               )}

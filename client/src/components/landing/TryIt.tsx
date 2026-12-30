@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { EXAMPLES } from '../../examples';
 import { useOpenInEditor } from '../../hooks/useOpenInEditor';
 import { useRun } from '../../hooks/useRun';
+import OutputText from '../Layout/OutputText';
 import ProgramInput from '../Layout/ProgramInput';
 import CodeInput from './CodeInput';
 
@@ -48,7 +49,7 @@ const TryIt = () => {
       <div className="try-panes">
         <CodeInput key={program.id} value={code} onChange={setCode} onRun={() => run('zmm', code, '')} />
         <div className="try-output" role="region" aria-label="Output" tabIndex={0}>
-          <pre>{result?.output}</pre>
+          <pre>{result && <OutputText text={result.output} typed={result.typed} />}</pre>
           {result?.typing && <ProgramInput isNeeded={result.typing === 'needed'} onSend={sendInput} />}
           {result?.error && <p className="try-error">{result.error}</p>}
         </div>

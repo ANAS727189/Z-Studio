@@ -119,7 +119,7 @@ const CodeEditorBox = ({
         <div className="flex h-full min-w-0 items-start gap-1 pt-2.5" {...renaming.finishAfterClick}>
           <div
             ref={tabs} role="group" aria-label="Files"
-            className="flex h-full min-w-0 items-start gap-1 overflow-x-auto overflow-y-hidden [scrollbar-color:var(--color-line)_transparent] [scrollbar-width:thin]"
+            className="flex h-full min-w-0 items-start gap-1 overflow-x-auto overflow-y-hidden"
           >
             {fileItems('tab', 'shrink-0', 'max-w-48')}
           </div>

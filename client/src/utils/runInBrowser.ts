@@ -10,9 +10,15 @@ export type FromWorker =
   | { type: 'input'; error: string; seconds: number | null } // it needs a line. The rest is for when there is none
   | { type: 'end'; error: string; seconds: number | null };
 
+export interface TextRange {
+  start: number;
+  end: number;
+}
+
 export interface BrowserResult extends RunResult {
   // Set once the program has asked for input that was not in the box, while it runs.
   typing?: 'needed' | 'sent';
+  typed?: TextRange[]; // the parts of output that the user wrote
 }
 
 interface RunOptions {
@@ -139,7 +145,9 @@ export function createBrowserRunner(create = createWorker) {
       isInputOver = isLast;
       if (isLast && text === '') return end(withoutInput, true);
       if (result.output && !result.output.endsWith('\n')) result.output += '\n'; // it was cut
+      const start = result.output.length;
       result.output += `${text}\n`; // as a terminal does
+      result.typed = [...(result.typed ?? []), { start, end: result.output.length }];
       result.typing = isLast ? undefined : 'sent';
       limitTime();
       worker!.postMessage({ line: text } satisfies ToWorker);

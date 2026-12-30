@@ -3,9 +3,8 @@ import { Link } from 'react-router-dom';
 import { Check, Copy, FileText, Grid3x3, Minus, Plus, RotateCcw, Settings, WrapText } from 'lucide-react';
 import { THEMES } from '../../themes/page';
 import type { EditorSettings } from '../../utils/workspace';
-import Logo from '../landing/Logo';
+import Brand from '../brand/Brand';
 import { Button } from '../ui/button';
-import CatPicture from './CatPicture';
 
 const ROW = 'w-full justify-start';
 
@@ -60,18 +59,10 @@ const Navbar = ({ settings, onSettingsChange, onCopy, onReset, actions }: Navbar
   return (
     <nav className="sticky top-0 z-50 flex h-14 items-center justify-between gap-2 bg-navy px-3 sm:px-4 lg:flex-1 lg:pr-0">
       <div className="flex items-center gap-3 sm:gap-6">
-        <Link
-          to="/"
-          aria-label="Z Studio, home page"
-          className="flex items-center gap-2 whitespace-nowrap rounded-lg text-lg font-bold focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-azure"
-        >
-          <Logo className="h-7" />
-          <span className="max-[359px]:hidden">Z Studio</span>
-        </Link>
+        <Brand />
         <Link to="/docs" className="rounded-lg hover:text-azure focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-azure">
           Docs
         </Link>
-        <CatPicture />
       </div>
       <div className="flex items-center sm:gap-1">
         {actions}
@@ -96,8 +87,11 @@ const Navbar = ({ settings, onSettingsChange, onCopy, onReset, actions }: Navbar
                 <section>
                   <h4 className="mb-1 px-3 text-sm font-semibold">View Options</h4>
                   {viewOptions.map(({ key, label, icon: Icon }) => (
-                    <Button key={key} size="sm" onClick={() => onSettingsChange({ [key]: !settings[key] })} className={ROW}>
-                      <Icon />{label} <span className={`ml-auto ${settings[key] ? 'text-azure' : ''}`}>{settings[key] ? 'On' : 'Off'}</span>
+                    <Button key={key} size="sm" role="switch" aria-checked={settings[key]} onClick={() => onSettingsChange({ [key]: !settings[key] })} className={ROW}>
+                      <Icon />{label}
+                      <span className={`ml-auto flex h-4.5 w-8 rounded-full p-0.5 transition-colors ${settings[key] ? 'justify-end bg-brand' : 'bg-line'}`}>
+                        <span className={`size-3.5 rounded-full ${settings[key] ? 'bg-snow' : 'bg-soft'}`} />
+                      </span>
                     </Button>
                   ))}
                 </section>
@@ -112,17 +106,18 @@ const Navbar = ({ settings, onSettingsChange, onCopy, onReset, actions }: Navbar
               </div>
               <section>
                 <h4 className="mb-1 px-3 text-sm font-semibold">Editor Theme</h4>
-                {THEMES.map(({ id, name, background }) => (
+                {THEMES.map(({ id, name }) => (
                   <Button
                     key={id}
                     size="sm"
                     aria-pressed={theme === id}
                     onClick={closeAfter(() => onSettingsChange({ theme: id }))}
-                    className={`${ROW} ${theme === id ? 'text-snow' : ''}`}
+                    className={`${ROW} ${theme === id ? 'bg-line text-snow' : ''}`}
                   >
-                    <span className="size-4 rounded-full border border-dim" style={{ backgroundColor: background }} />
+                    <span className={`flex size-4.5 items-center justify-center rounded-md border-2 ${theme === id ? 'border-brand bg-brand text-ink' : 'border-dim'}`}>
+                      {theme === id && <Check className="size-3.5!" strokeWidth={3.5} />}
+                    </span>
                     {name}
-                    {theme === id && <Check className="ml-auto text-azure" />}
                   </Button>
                 ))}
               </section>

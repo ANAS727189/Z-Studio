@@ -15,10 +15,10 @@ const FIXED: editor.IStandaloneEditorConstructionOptions = {
     vertical: 'auto',
     horizontal: 'auto',
     useShadows: false,
-    verticalScrollbarSize: 12,
-    horizontalScrollbarSize: 12,
-    verticalSliderSize: 12,
-    horizontalSliderSize: 12
+    verticalScrollbarSize: 8,
+    horizontalScrollbarSize: 8,
+    verticalSliderSize: 8,
+    horizontalSliderSize: 8
   },
   quickSuggestions: true,
   parameterHints: { enabled: true },

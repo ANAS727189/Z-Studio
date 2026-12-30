@@ -56,12 +56,16 @@
 }
 
 @layer base {
+  :root {
+    color-scheme: dark;
+    scrollbar-color: var(--color-line) transparent;
+  }
   * {
     @apply border-line outline-azure;
+    scrollbar-width: thin;
   }
   body {
     @apply bg-navy text-snow font-sans;
-    color-scheme: dark;
   }
 }
 /* Source picked in the compiler view. */

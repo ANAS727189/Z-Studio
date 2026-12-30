@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigationType, useParams } from 'react-router-dom';
 import { Menu, Search, X } from 'lucide-react';
-import Logo from '../components/landing/Logo';
+import Brand from '../components/brand/Brand';
 import Markdown from '../components/docs/Markdown';
 import OnThisPage from '../components/docs/OnThisPage';
 import SearchDialog from '../components/docs/SearchDialog';
@@ -66,7 +66,7 @@ const Docs = () => {
         <button type="button" className="menu" ref={menuButton} aria-label={isMenuOpen ? 'Close menu' : 'Open menu'} aria-expanded={isMenuOpen} onClick={() => setIsMenuOpen(!isMenuOpen)}>
           {isMenuOpen ? <X /> : <Menu />}
         </button>
-        <Link to="/" className="name"><Logo /><span>Z Studio</span></Link>
+        <Brand />
         <button type="button" className="search" onClick={() => setIsSearching(true)}>
           <Search aria-hidden="true" /><span>Search the docs</span><kbd>{isMac ? '⌘' : 'Ctrl'} K</kbd>
         </button>
