@@ -513,6 +513,29 @@ while.end.2:
 - `clean(name)` → sanitizes names for LLVM
 - `doubleLiteral(value)` → converts to "5.000000" format
 
+#### Code Generator 3: WebAssembly Generator
+
+**Component:** `Compiler/src/wasm.js`
+
+**Purpose:** Translate AST to a WebAssembly module, which `runWasm` in `Compiler/src/wasm-runtime.js` runs in the browser.
+
+WebAssembly is a stack machine: an instruction takes its operands from a stack and puts its result back. `let x = 5 + 3` becomes:
+```wat
+f64.const 5
+f64.const 3
+f64.add
+global.set $x
+```
+
+Loops and conditions are nested blocks instead of labels, and `break` and `continue` jump out of a block.
+
+**Key helpers in the WebAssembly generator:**
+
+- `emit(...parts)` → adds instructions as bytes
+- `open(op)`, `close()` and `jump(block)` → start, end and leave a block
+- `condition(node)` → leaves 1 or 0 for `if`, loops, `&&` and `||`
+- `pushElement(node)` → checks an array index and leaves where the element is
+
 ---
 
 ## Detailed Server Flow
@@ -720,5 +743,7 @@ Here are key terms explained in simple language:
 **Token:** A categorized piece of source code (e.g., a keyword, number, or operator).
 
 **Virtual Machine (VM):** A software implementation of a computer system. LLVM's "virtual machine" is really just a way to represent code that any real machine can execute.
+
+**WebAssembly:** A binary format for programs that browsers run at close to the speed of machine code.
 
 **Web IDE:** A code editor that runs in the browser, like a simplified version of VS Code in your web browser.

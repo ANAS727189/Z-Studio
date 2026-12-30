@@ -101,9 +101,10 @@ Z Studio has three main parts (like a three-legged stool):
 ### 3. Compiler - `Compiler/`
 **What it does:** Translates Z-- code into something a computer can run.
 
-This is the heart of the project - a from-scratch compiler built in JavaScript. It takes Z-- code and produces two outputs:
+This is the heart of the project - a from-scratch compiler built in JavaScript. It takes Z-- code and produces three outputs:
 1. **C code** (human-readable C program)
 2. **LLVM IR** (low-level intermediate representation)
+3. **WebAssembly** (a binary format that browsers run directly)
 
 **Key files:**
 - `Compiler/src/lexer.js` - Breaks code into tokens
@@ -112,6 +113,9 @@ This is the heart of the project - a from-scratch compiler built in JavaScript. 
 - `Compiler/src/analyzer.js` - Works out scopes and types, and reports mistakes
 - `Compiler/src/visitor.js` - Generates C code from AST
 - `Compiler/src/llvm.js` - Generates LLVM IR from AST
+- `Compiler/src/wasm.js` - Generates WebAssembly from AST, using `wasm-binary.js` for the binary format
+- `Compiler/src/wasm-runtime.js` - Runs that WebAssembly, with number formatting and input in `wasm-number.js` and strings in `wasm-text.js`
+- `Compiler/src/frontend.js` - Everything before code generation, shared by all outputs
 - `Compiler/src/index.js` - Main compiler pipeline
 
 ---
@@ -120,9 +124,9 @@ This is the heart of the project - a from-scratch compiler built in JavaScript. 
 
 A compiler is a program that translates code from one language to another. Think of it like a translator who converts English sentences into Spanish.
 
-In this case, the compiler translates **Z-- code** into **C code** and **LLVM IR**.
+In this case, the compiler translates **Z-- code** into **C code**, **LLVM IR** and **WebAssembly**.
 
-### Why Two Outputs?
+### Why Three Outputs?
 
 1. **C Code (.c file):** 
    - Human-readable
@@ -133,6 +137,10 @@ In this case, the compiler translates **Z-- code** into **C code** and **LLVM IR
    - Lower-level, optimized representation
    - Can be executed directly using `lli` (LLVM interpreter)
    - Faster execution
+
+3. **WebAssembly:**
+   - Runs in the browser, so running a program needs no server
+   - Must give the same output and the same errors as LLVM IR. The tests compare them.
 
 ### The Compiler Pipeline (5 Stages)
 
@@ -158,16 +166,16 @@ Z-- Source Code
        v
   +---------------------+
   | CODE GENERATORS     |  Stages 3, 4, 5
-  | (C + LLVM visitors) |
+  | (C, LLVM and Wasm)  |
   +---------------------+
        |
-       +------------------+
-       |                  |
-       v                  v
-  +-----------+    +-----------+
-  | C Output  |    | LLVM IR   |
-  | (.c file) |    | (.ll file)|
-  +-----------+    +-----------+
+       +------------------+------------------+
+       |                  |                  |
+       v                  v                  v
+  +-----------+    +-----------+    +-------------+
+  | C Output  |    | LLVM IR   |    | WebAssembly |
+  | (.c file) |    | (.ll file)|    | (in memory) |
+  +-----------+    +-----------+    +-------------+
 ```
 
 #### Stage 1: Lexer (Lexical Analysis)
@@ -311,6 +319,17 @@ LetNode
 - Manages temporary variables (%tmp.0, %tmp.1, etc.)
 - Handles control flow with labels
 
+**WebAssembly Generator** (`Compiler/src/wasm.js`):
+- Visits each AST node and emits the bytes of a WebAssembly module
+- Numbers are `f64`. Strings are JavaScript values (`externref`), so the browser frees them
+- Number arrays live in linear memory and string arrays in a table. Arrays local to a function are on a stack, so every running call has its own
+- Printing, input, joining strings and run time errors are JavaScript functions in `wasm-runtime.js`
+
+Where WebAssembly differs from LLVM:
+- Browsers give a program less stack, so it can recurse about 8,000 calls deep in Chrome. With `lli` it is hundreds of thousands
+- Long strings are limited to 64 MB each, and to 512 MB of copying in one run. After that the program stops with "out of memory"
+- An index that is not a number is always shown as `nan`. LLVM shows `nan` or `-nan`, depending on how it optimised the program
+
 ---
 
 ## What is LLVM?
@@ -378,9 +397,10 @@ To run C code, you need:
 
 ### The Hybrid Approach
 
-Z Studio generates **both** C and LLVM IR:
+Z Studio generates C, LLVM IR and WebAssembly:
 - C code = documentation / debugging / alternative compilation path
-- LLVM IR = primary execution path (fast, no dependencies)
+- LLVM IR = execution on the server, and the reference for how programs behave
+- WebAssembly = execution in the browser
 
 ---
 
@@ -538,7 +558,9 @@ Z-Studio/
 │   │   ├── ast.js                  # AST node definitions
 │   │   ├── analyzer.js             # Scopes and types
 │   │   ├── visitor.js              # C code generator
-│   │   └── llvm.js                 # LLVM IR generator
+│   │   ├── llvm.js                 # LLVM IR generator
+│   │   ├── wasm.js                 # WebAssembly generator
+│   │   └── wasm-runtime.js         # Runs WebAssembly programs
 │   ├── test/                       # Test files
 │   │   └── integration.test.js     # Integration tests
 │   ├── test-code/                  # 27 Z-- test programs
@@ -580,7 +602,7 @@ Z Studio is a classic three-tier application:
 
 1. **Presentation Tier:** React SPA providing the IDE experience
 2. **Application Tier:** Go server handling requests and orchestration
-3. **Processing Tier:** Node.js compiler translating Z-- to C/LLVM IR
+3. **Processing Tier:** Node.js compiler translating Z-- to C, LLVM IR and WebAssembly
 
 The unique aspect is the **compiler** - it's not using an existing language toolchain but built from scratch to understand Z-- syntax and generate optimized output via LLVM.
 
