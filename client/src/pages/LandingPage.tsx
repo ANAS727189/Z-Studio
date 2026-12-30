@@ -1,21 +1,86 @@
-import {
-    HeroSection,
-    ShowCase,
-    Features,
-    AboutUs,
-    CTA,
-} from "../components/page.ts"
+import { useState } from 'react';
+import { Link } from 'react-router-dom';
+import HackerScreen from '../components/custom-ui/HackerScreen';
+import LanguageCard from '../components/landing/LanguageCard';
+import LineTrace from '../components/landing/LineTrace';
+import Logo from '../components/landing/Logo';
+import TryIt from '../components/landing/TryIt';
+import { DEMO_VIDEO, EDITOR, GITHUB } from '../components/landing/links';
+import '../components/landing/landing.css';
 
 const LandingPage = () => {
-  return (
-    <>
-    <HeroSection />
-    <ShowCase />
-    <Features />
-    <AboutUs />
-    <CTA />
-    </>
-  )
-}
+  const [isHacked, setIsHacked] = useState(false);
+  if (isHacked) return <HackerScreen onClose={() => setIsHacked(false)} />;
 
-export default LandingPage
+  return (
+    <div className="landing">
+      <header className="top">
+        <Link to="/" className="top-name"><Logo />Z Studio</Link>
+        <nav>
+          <Link to="/docs">Docs</Link>
+          <a href={GITHUB}>GitHub</a>
+          <Link to={EDITOR} className="top-editor">Open editor</Link>
+        </nav>
+      </header>
+
+      <main>
+        <section className="hero">
+          <h1>Z-- is a programming language I built from scratch. Try it.</h1>
+          <p>Change the program and press Run. It compiles and runs right here in your browser. No account, nothing to install.</p>
+          <TryIt />
+        </section>
+
+        <section>
+          <h2>Follow one line through the compiler</h2>
+          <p>Pick a line. This is what my compiler really makes of it. The full editor shows the same for your own code, while you type.</p>
+          <LineTrace />
+        </section>
+
+        <section>
+          <h2>The whole language fits on a card</h2>
+          <p>Every program sits between <code>start</code> and <code>end</code>. The rest you can pick up in ten minutes.</p>
+          <LanguageCard />
+          <p><Link to="/docs">Read the docs</Link></p>
+        </section>
+
+        <section>
+          <h2>A real editor around it</h2>
+          <img src="/z-studio-editor.webp" width={1440} height={860} loading="lazy" alt="The Z Studio editor: a Z-- program on the left, and on the right the code the compiler made from it." />
+          <ul className="facts">
+            <li>Mistakes are underlined while you type, in plain words.</li>
+            <li>Share a program as a link. The code is in the link itself, not on a server.</li>
+            <li>It also runs C, C++, Java, Python, JavaScript, Rust and Go.</li>
+          </ul>
+          <p>
+            <Link to={EDITOR} className="button-main">Open the editor</Link>
+            {DEMO_VIDEO && <a href={DEMO_VIDEO} className="button-plain">Watch the demo</a>}
+          </p>
+        </section>
+
+        <section>
+          <h2>Why I made this</h2>
+          <p>
+            Hi, I'm Anas. I read Austin Henley's blog posts about writing a compiler and wanted one of my own.
+            So I wrote the lexer, the parser and the code generators by hand, and then an editor to use it in. It was fun, which was the whole point.
+          </p>
+          <p>
+            I also love cricket, though I watch less of it since Kohli retired from two formats.
+          </p>
+          <p className="contact">
+            <a href="mailto:anas23khan083@gmail.com">Email</a>
+            <a href="https://github.com/ANAS727189">GitHub</a>
+            <a href="https://www.linkedin.com/in/anas-khan83">LinkedIn</a>
+            <a href="https://x.com/Anas_is_me">X</a>
+          </p>
+        </section>
+      </main>
+
+      <footer>
+        <span>Z Studio</span>
+        <button type="button" onClick={() => setIsHacked(true)}>Do not press</button>
+      </footer>
+    </div>
+  );
+};
+
+export default LandingPage;
