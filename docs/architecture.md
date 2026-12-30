@@ -180,7 +180,7 @@ Z-- Source Code
 
 Key features:
 - Recognizes keywords: `start`, `end`, `let`, `print`, `input`, `if`, `else`, `while`, `for`, `break`, `continue`, `fun`, `arg`, `return`
-- Recognizes operators: `+`, `-`, `*`, `/`, `%`, `==`, `!=`, `<`, `>`, `<=`, `>=`, `&&`, `||`, `&`, `|`, `^`, `++`, `--`
+- Recognizes operators: `+`, `-`, `*`, `/`, `%`, `==`, `!=`, `<`, `>`, `<=`, `>=`, `&&`, `||`, `&`, `|`, `^`, `!`, `++`, `--`, `=`, `+=`, `-=`, `*=`, `/=`, `%=`
 - Recognizes literals: numbers (42, 3.14), strings ("hello"), booleans (true, false)
 - Recognizes numeric bases: decimal (42), hex (0x2A), binary (0b1010), octal (0o52)
 - Handles comments (// and /* */)
@@ -319,7 +319,7 @@ Where WebAssembly differs from LLVM:
 
 ## What is LLVM?
 
-**LLVM** stands for **Low Level Virtual Machine**. But it's not really a "virtual machine" anymore - it's a compiler infrastructure project.
+**LLVM** once stood for **Low Level Virtual Machine**. Today it is just a name: LLVM is a collection of compiler tools, not a virtual machine.
 
 ### Key Concept: Intermediate Representation (IR)
 
@@ -348,9 +348,9 @@ It looks strange, but it's designed to be:
 
 ### LLVM Tools
 
-- **`llvm-as`**: Assembles .ll text into .bc bytecode
+- **`llvm-as`**: Assembles .ll text into .bc bitcode
 - **`llc`**: Compiles LLVM IR to native machine code
-- **`lli`**: Interprets/executes LLVM IR directly (what Z Studio uses!)
+- **`lli`**: Runs LLVM IR directly, by compiling it in memory or interpreting it (what Z Studio uses!)
 
 ### Why LLVM IR for Z--?
 
@@ -376,7 +376,7 @@ To run C code, you need:
 ### The LLVM Solution
 
 1. **No C compiler needed:** `lli` is a single executable
-2. **Fast:** No compilation step - just interpret the IR
+2. **Fast:** No separate compile and link steps. `lli` compiles the IR in memory and runs it
 3. **Cross-platform:** Same .ll file runs anywhere with lli
 4. **Modern:** LLVM is used by production compilers (Clang, Rust, Swift)
 
