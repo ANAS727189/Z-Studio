@@ -15,16 +15,16 @@ interface OutputBoxProps {
 const OUTPUT_CUT = 'Output was cut at 1 MB.';
 const STOPPED = 'Stopped.';
 
-// Keeps a box scrolled to the end while its content grows, until the user scrolls up.
-function useFollowEnd(isGrowing: boolean) {
+// Keeps a box scrolled to the end from when shouldFollow becomes true, until the user scrolls up.
+function useFollowEnd(shouldFollow: boolean) {
   const box = useRef<HTMLDivElement>(null);
   const isFollowing = useRef(false);
   const lastTop = useRef(0);
   const lastHeight = useRef(0);
 
   useLayoutEffect(() => {
-    if (isGrowing) isFollowing.current = true;
-  }, [isGrowing]);
+    if (shouldFollow) isFollowing.current = true;
+  }, [shouldFollow]);
 
   const onScroll = () => {
     const { scrollTop, scrollHeight, clientHeight } = box.current!;
@@ -42,14 +42,12 @@ function useFollowEnd(isGrowing: boolean) {
   };
 
   const content = useCallback((element: HTMLDivElement) => {
+    isFollowing.current = false; // the empty box before it was at its end
     const observer = new ResizeObserver(() => {
       if (isFollowing.current) box.current!.scrollTop = box.current!.scrollHeight;
     });
     observer.observe(element);
-    return () => {
-      observer.disconnect();
-      isFollowing.current = false;
-    };
+    return () => observer.disconnect();
   }, []);
 
   return { box, onScroll, onWheel, content };
@@ -59,7 +57,9 @@ const OutputBox: React.FC<OutputBoxProps> = ({ result, isLoading, onGoToError })
   const error = result?.error;
   const note = [result?.isCut && OUTPUT_CUT, result?.isStopped && STOPPED].filter(Boolean).join(' ');
   const text = [result?.output.trimEnd(), note, error].filter(Boolean).join('\n\n');
-  const { box, onScroll, onWheel, content } = useFollowEnd(isLoading && !!result);
+  // A fast program can fail before any output was shown. Its error is at the end too.
+  const { box, onScroll, onWheel, content } = useFollowEnd(!!result && (isLoading || (!!error && !!result.output)));
+  const ending = !result || isLoading ? '' : error ? 'Run failed.' : result.isStopped ? 'Run stopped.' : 'Run finished.';
 
   const status = isLoading
     ? { icon: <Loader2 className="w-4 h-4 text-blue-400 animate-spin" />, text: 'Executing...', color: 'text-blue-400' }
@@ -91,6 +91,7 @@ const OutputBox: React.FC<OutputBoxProps> = ({ result, isLoading, onGoToError })
             <h3 className={`text-sm font-semibold ${status.color}`}>
               {status.text}
             </h3>
+            <p role="status" className="sr-only">{ending}</p>
           </div>
           <div className="flex items-center space-x-1">
             {text && (

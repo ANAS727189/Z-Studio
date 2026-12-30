@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1180 425" width="1180" height="425" font-family="ui-sans-serif, system-ui, sans-serif" font-size="17" fill="#e5e5e5" text-anchor="middle">
+  <defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" orient="auto"><path d="M1 1 9 5 1 9" fill="none" stroke="#e5e5e5" stroke-width="1.5"/></marker></defs>
+  <rect width="1180" height="425" fill="#171717"/>
+  <text x="590" y="70" font-size="34">Compiler Architecture</text>
+  <rect x="40" y="185" width="150" height="72" rx="10" fill="none" stroke="#e5e5e5" stroke-width="1.5"/>
+  <text x="115" y="227">Lexer</text>
+  <rect x="270" y="185" width="150" height="72" rx="10" fill="none" stroke="#e5e5e5" stroke-width="1.5"/>
+  <text x="345" y="227">Parser</text>
+  <rect x="500" y="185" width="150" height="72" rx="10" fill="none" stroke="#e5e5e5" stroke-width="1.5"/>
+  <text x="575" y="216.5">Abstract syntax</text>
+  <text x="575" y="237.5">tree</text>
+  <rect x="730" y="185" width="150" height="72" rx="10" fill="none" stroke="#e5e5e5" stroke-width="1.5"/>
+  <text x="805" y="216.5">Scopes and</text>
+  <text x="805" y="237.5">types</text>
+  <path d="M190 221H268" fill="none" stroke="#e5e5e5" stroke-width="1.5" marker-end="url(#arrow)"/>
+  <path d="M420 221H498" fill="none" stroke="#e5e5e5" stroke-width="1.5" marker-end="url(#arrow)"/>
+  <path d="M650 221H728" fill="none" stroke="#e5e5e5" stroke-width="1.5" marker-end="url(#arrow)"/>
+  <rect x="990" y="110" width="150" height="72" rx="10" fill="none" stroke="#e5e5e5" stroke-width="1.5"/>
+  <text x="1065" y="152">C</text>
+  <rect x="990" y="205" width="150" height="72" rx="10" fill="none" stroke="#e5e5e5" stroke-width="1.5"/>
+  <text x="1065" y="247">LLVM IR</text>
+  <rect x="990" y="300" width="150" height="72" rx="10" fill="none" stroke="#e5e5e5" stroke-width="1.5"/>
+  <text x="1065" y="331.5">WebAssembly</text>
+  <text x="1065" y="352.5">(runs in browser)</text>
+  <path d="M880 221H935V146H988" fill="none" stroke="#e5e5e5" stroke-width="1.5" marker-end="url(#arrow)"/>
+  <path d="M880 221H935V241H988" fill="none" stroke="#e5e5e5" stroke-width="1.5" marker-end="url(#arrow)"/>
+  <path d="M880 221H935V336H988" fill="none" stroke="#e5e5e5" stroke-width="1.5" marker-end="url(#arrow)"/>
+</svg>

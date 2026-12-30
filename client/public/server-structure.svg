@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 420" width="1200" height="420" font-family="ui-sans-serif, system-ui, sans-serif" font-size="17" fill="#e5e5e5" text-anchor="middle">
+  <defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" orient="auto"><path d="M1 1 9 5 1 9" fill="none" stroke="#e5e5e5" stroke-width="1.5"/></marker></defs>
+  <rect width="1200" height="420" fill="#171717"/>
+  <text x="75" y="217" font-size="34">Server</text>
+  <path d="M75 175V105Q75 95 85 95H208" fill="none" stroke="#e5e5e5" stroke-width="1.5" marker-end="url(#arrow)"/>
+  <path d="M75 235V315Q75 325 85 325H208" fill="none" stroke="#e5e5e5" stroke-width="1.5" marker-end="url(#arrow)"/>
+  <text x="290" y="100" font-size="17">/api/zlang/compile</text>
+  <text x="290" y="330" font-size="17">/api/judge0/compile</text>
+  <path d="M375 95H438" fill="none" stroke="#e5e5e5" stroke-width="1.5" marker-end="url(#arrow)"/>
+  <path d="M375 325H438" fill="none" stroke="#e5e5e5" stroke-width="1.5" marker-end="url(#arrow)"/>
+  <rect x="440" y="59" width="150" height="72" rx="10" fill="none" stroke="#e5e5e5" stroke-width="1.5"/>
+  <text x="515" y="101">Z-- controller</text>
+  <rect x="440" y="289" width="150" height="72" rx="10" fill="none" stroke="#e5e5e5" stroke-width="1.5"/>
+  <text x="515" y="320.5">Judge0</text>
+  <text x="515" y="341.5">controller</text>
+  <path d="M590 95H678" fill="none" stroke="#e5e5e5" stroke-width="1.5" marker-end="url(#arrow)"/>
+  <path d="M590 325H678" fill="none" stroke="#e5e5e5" stroke-width="1.5" marker-end="url(#arrow)"/>
+  <rect x="680" y="59" width="150" height="72" rx="10" fill="none" stroke="#e5e5e5" stroke-width="1.5"/>
+  <text x="755" y="101">Z-- compiler</text>
+  <rect x="680" y="289" width="150" height="72" rx="10" fill="none" stroke="#e5e5e5" stroke-width="1.5"/>
+  <text x="755" y="320.5">Judge0 API</text>
+  <text x="755" y="341.5">(C++, Java...)</text>
+  <path d="M830 95H978" fill="none" stroke="#e5e5e5" stroke-width="1.5" marker-end="url(#arrow)"/>
+  <text x="904" y="82" font-size="17">LLVM IR</text>
+  <rect x="980" y="59" width="150" height="72" rx="10" fill="none" stroke="#e5e5e5" stroke-width="1.5"/>
+  <text x="1055" y="101">lli</text>
+  <path d="M1055 131V195" fill="none" stroke="#e5e5e5" stroke-width="1.5" marker-end="url(#arrow)"/>
+  <path d="M755 361V390H905" fill="none" stroke="#e5e5e5" stroke-width="1.5" marker-end="url(#arrow)"/>
+  <text x="1055" y="220" font-size="17">Output of the program</text>
+  <text x="1000" y="396" font-size="17">Output of the program</text>
+</svg>

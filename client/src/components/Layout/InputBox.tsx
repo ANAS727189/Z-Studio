@@ -18,6 +18,7 @@ const InputBox: React.FC<InputBoxProps> = ({ input, onChange }) => {
       </CardHeader>
       <CardContent className="p-0 h-full">
         <textarea
+          aria-label="Standard Input"
           value={input}
           onChange={(e) => onChange(e.target.value)}
           placeholder="Enter your input here..."

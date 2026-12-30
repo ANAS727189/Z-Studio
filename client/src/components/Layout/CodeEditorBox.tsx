@@ -1,4 +1,5 @@
-import React, { useState, useCallback, useEffect, useMemo, useRef } from 'react';
+import React, { useState, useCallback, useEffect, useMemo, useRef, type MouseEvent } from 'react';
+import { flushSync } from 'react-dom';
 import Editor from "@monaco-editor/react";
 import type { BeforeMount, OnMount } from "@monaco-editor/react";
 import { registerZmmLanguage } from '../../lib/zmmLanguage';
@@ -52,6 +53,12 @@ interface CodeEditorBoxProps {
   onEditorMount: (editor: MonacoEditor.IStandaloneCodeEditor) => void;
 }
 
+interface Rename {
+  file: string;
+  value: string;
+  place: 'tab' | 'explorer'; // each shows the file, but only one can have the focus
+}
+
 // Encoded, because a file can be renamed to anything.
 const modelPath = (fileName: string) => encodeURIComponent(fileName);
 
@@ -91,8 +98,7 @@ const CodeEditorBox: React.FC<CodeEditorBoxProps> = ({
   const [showExplorer, setShowExplorer] = useState(false);
   const [currentLine, setCurrentLine] = useState(1);
   const [currentColumn, setCurrentColumn] = useState(1);
-  const [renamingFile, setRenamingFile] = useState<string | null>(null);
-  const [renameValue, setRenameValue] = useState('');
+  const [rename, setRename] = useState<Rename | null>(null);
 
   const tabsRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -165,15 +171,63 @@ const CodeEditorBox: React.FC<CodeEditorBoxProps> = ({
     editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyS, () => onSaveRef.current());
   };
 
-  const handleStartRename = (file: string) => {
-    setRenamingFile(file);
-    setRenameValue(file);
+  const finishRename = () => {
+    if (rename) onRenameFile(rename.file, rename.value);
+    setRename(null);
   };
 
-  const handleFinishRename = (oldName: string) => {
-    onRenameFile(oldName, renameValue);
-    setRenamingFile(null);
+  // Ending a rename changes the width of its tab. If the mouse button going down did that, by taking the
+  // focus, the other tabs would move and the click would miss. So the rename ends after the click instead.
+  const finishRenameAfterClick = {
+    onMouseDown: (event: MouseEvent) => {
+      if (rename && !(event.target instanceof HTMLInputElement)) event.preventDefault();
+    },
+    onClick: (event: MouseEvent) => {
+      if (!(event.target instanceof HTMLInputElement)) finishRename();
+    },
   };
+
+  const handleClose = (event: MouseEvent, file: string) => {
+    event.stopPropagation();
+    flushSync(() => {
+      if (rename?.file === file) setRename(null);
+      else finishRename();
+      onCloseFile(file);
+    });
+    // The button that had the focus may be gone.
+    if (document.activeElement === document.body) tabsRef.current?.querySelector<HTMLElement>('[data-active] button')?.focus();
+  };
+
+  const fileName = (file: string, place: Rename['place'], className: string) =>
+    rename?.file === file && rename.place === place ? (
+      <input
+        type="text"
+        aria-label="File name"
+        value={rename.value}
+        onChange={event => setRename({ ...rename, value: event.target.value })}
+        onKeyDown={event => {
+          if (event.key !== 'Enter' && event.key !== 'Escape') return;
+          const tab = event.currentTarget.parentElement!;
+          flushSync(() => (event.key === 'Enter' ? finishRename() : setRename(null)));
+          tab.querySelector('button')?.focus();
+        }}
+        onBlur={finishRename}
+        onClick={event => event.stopPropagation()}
+        autoFocus
+        className={`bg-transparent border-none outline-none text-gray-200 ${className}`}
+      />
+    ) : (
+      <button
+        type="button"
+        aria-current={activeFile === file || undefined}
+        title="Double-click or press F2 to rename"
+        onDoubleClick={() => setRename({ file, value: file, place })}
+        onKeyDown={event => event.key === 'F2' && setRename({ file, value: file, place })}
+        className={`text-left text-gray-200 cursor-pointer rounded-sm focus-visible:outline-2 focus-visible:outline-purple-400 ${className}`}
+      >
+        {file}
+      </button>
+    );
 
   const editorOptions = useMemo(() => ({
     fontSize: fontSize,
@@ -274,63 +328,43 @@ const CodeEditorBox: React.FC<CodeEditorBoxProps> = ({
           </div>
         </div>
         <div className="flex min-w-0 items-center justify-between border-b border-[#1a1a24] pb-0">
-          <div ref={tabsRef} className="flex min-w-0 items-center overflow-x-auto">
-            {Object.keys(files).map(file => (
+          <div ref={tabsRef} role="group" aria-label="Files" {...finishRenameAfterClick} className="flex min-w-0 items-center overflow-x-auto">
+            {/* Keyed by position, so that a renamed tab keeps its elements and the focus. */}
+            {Object.keys(files).map((file, i) => (
               <div
-                key={file}
+                key={i}
                 data-active={activeFile === file || undefined}
                 className={`flex shrink-0 items-center px-2 sm:px-4 py-2 rounded-t-lg cursor-pointer ${activeFile === file ? 'bg-[#1a1a24] border-b-2 border-purple-500' : 'bg-[#0f0f17] hover:bg-[#141421]'}`}
                 onClick={() => setActiveFile(file)}
               >
                 <FileText className="w-3 h-3 sm:w-4 sm:h-4 text-gray-400 mr-1 sm:mr-2" />
-                {renamingFile === file ? (
-                  <input
-                    type="text"
-                    value={renameValue}
-                    onChange={(e) => setRenameValue(e.target.value)}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter') {
-                        handleFinishRename(file);
-                      }
-                    }}
-                    onBlur={() => handleFinishRename(file)}
-                    onClick={(e) => e.stopPropagation()}
-                    autoFocus
-                    className="bg-transparent border-none outline-none text-xs sm:text-sm text-gray-200 w-auto"
-                  />
-                ) : (
-                  <span 
-                    className="text-xs sm:text-sm text-gray-200"
-                    onDoubleClick={(e) => {
-                      e.stopPropagation();
-                      handleStartRename(file);
-                    }}
-                  >
-                    {file}
-                  </span>
-                )}
-                {activeFile === file && files[file].code !== files[file].savedCode && <div className="w-2 h-2 bg-purple-400 rounded-full ml-1 sm:ml-2"></div>}
-                <X 
-                  className="w-3 h-3 sm:w-4 sm:h-4 text-gray-400 hover:text-red-400 ml-1 sm:ml-2 cursor-pointer"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    onCloseFile(file);
-                  }}
-                />
+                {fileName(file, 'tab', 'text-xs sm:text-sm')}
+                {activeFile === file && files[file].code !== files[file].savedCode && <div role="img" aria-label="Not saved" className="w-2 h-2 bg-purple-400 rounded-full ml-1 sm:ml-2"></div>}
+                <button
+                  type="button"
+                  aria-label={`Close ${file}`}
+                  onClick={event => handleClose(event, file)}
+                  className="text-gray-400 hover:text-red-400 ml-1 sm:ml-2 cursor-pointer rounded-sm focus-visible:outline-2 focus-visible:outline-purple-400"
+                >
+                  <X className="w-3 h-3 sm:w-4 sm:h-4" />
+                </button>
               </div>
             ))}
-            <div
-              className="flex items-center px-2 sm:px-4 py-2 text-gray-500 hover:text-gray-300 cursor-pointer transition-colors"
+            <button
+              type="button"
+              aria-label="New file"
+              className="flex items-center px-2 sm:px-4 py-2 text-gray-500 hover:text-gray-300 cursor-pointer transition-colors rounded-sm focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-purple-400"
               onClick={onAddFile}
             >
               <span className="text-2xl">+</span>
-            </div>
+            </button>
           </div>
           <div className="flex items-center space-x-1">
             <Button 
               variant="ghost" 
               size="sm" 
               onClick={() => setShowExplorer(!showExplorer)}
+              aria-expanded={showExplorer}
               className={`h-6 sm:h-8 px-2 sm:px-3 text-xs cursor-pointer hover:bg-[#1a1a24] transition-colors ${showExplorer ? 'text-purple-400 bg-[#1a1a24]' : 'text-gray-400 hover:text-gray-200'} hidden sm:flex`}
             >
               <FolderOpen className="w-3 h-3 mr-1" />
@@ -340,6 +374,7 @@ const CodeEditorBox: React.FC<CodeEditorBoxProps> = ({
               variant="ghost" 
               size="sm" 
               onClick={() => setIsFullscreen(!isFullscreen)}
+              aria-label={isFullscreen ? 'Exit full screen' : 'Full screen'}
               className="h-6 sm:h-8 px-2 sm:px-3 text-xs text-gray-400 cursor-pointer hover:text-gray-200 hover:bg-[#1a1a24] transition-colors"
             >
               {isFullscreen ? <Minimize2 className="w-3 h-3" /> : <Maximize2 className="w-3 h-3" />}
@@ -357,56 +392,33 @@ const CodeEditorBox: React.FC<CodeEditorBoxProps> = ({
                   variant="ghost" 
                   size="sm" 
                   onClick={() => setShowExplorer(false)}
+                  aria-label="Close explorer"
                   className="h-6 w-6 p-0 text-gray-400 hover:text-gray-200"
                 >
                   <X className="w-3 h-3" />
                 </Button>
               </div>
-              <div className="space-y-2">
+              <div className="space-y-2" {...finishRenameAfterClick}>
                 <div className="flex items-center space-x-2 p-2 rounded hover:bg-[#1a1a24] cursor-pointer">
                   <FolderOpen className="w-4 h-4 text-blue-400" />
                   <span className="text-sm text-gray-300">src</span>
                 </div>
-                {Object.keys(files).map(file => (
+                {Object.keys(files).map((file, i) => (
                   <div
-                    key={file}
+                    key={i}
                     className={`flex items-center space-x-2 p-2 pl-6 rounded ${activeFile === file ? 'bg-[#1a1a24] border-l-2 border-purple-500' : 'hover:bg-[#1a1a24]'} cursor-pointer`}
                     onClick={() => setActiveFile(file)}
                   >
                     <FileText className="w-4 h-4 text-purple-400" />
-                    {renamingFile === file ? (
-                      <input
-                        type="text"
-                        value={renameValue}
-                        onChange={(e) => setRenameValue(e.target.value)}
-                        onKeyDown={(e) => {
-                          if (e.key === 'Enter') {
-                            handleFinishRename(file);
-                          }
-                        }}
-                        onBlur={() => handleFinishRename(file)}
-                        onClick={(e) => e.stopPropagation()}
-                        autoFocus
-                        className="bg-transparent border-none outline-none text-sm text-gray-200 flex-1"
-                      />
-                    ) : (
-                      <span 
-                        className="text-sm text-gray-200 flex-1"
-                        onDoubleClick={(e) => {
-                          e.stopPropagation();
-                          handleStartRename(file);
-                        }}
-                      >
-                        {file}
-                      </span>
-                    )}
-                    <X 
-                      className="w-4 h-4 text-gray-400 hover:text-red-400 cursor-pointer"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        onCloseFile(file);
-                      }}
-                    />
+                    {fileName(file, 'explorer', 'text-sm flex-1')}
+                    <button
+                      type="button"
+                      aria-label={`Close ${file}`}
+                      onClick={event => handleClose(event, file)}
+                      className="text-gray-400 hover:text-red-400 cursor-pointer rounded-sm focus-visible:outline-2 focus-visible:outline-purple-400"
+                    >
+                      <X className="w-4 h-4" />
+                    </button>
                   </div>
                 ))}
               </div>

@@ -18,7 +18,7 @@ interface Judge0Output {
   message: string | null;
   time: string | null;
   memory: number | null;
-  status?: { id: number; description: string };
+  status: { id: number; description: string };
 }
 
 const JUDGE0_ACCEPTED = 3;
@@ -34,7 +34,7 @@ export async function runCode(language: ServerLanguage, code: string, stdin: str
   } catch (err) {
     if (isAxiosError(err)) {
       const data = err.response?.data;
-      if (data?.error) return failed(data.error);
+      if (typeof data?.error === 'string') return failed(data.error);
       return failed("Can't reach the server. It may be waking up, so try again in a minute.");
     }
     return failed(err instanceof Error ? err.message : String(err));
@@ -47,14 +47,17 @@ async function runJudge0(language: ServerLanguage, code: string, stdin: string):
     source_code: code,
     stdin,
   });
-  const result: Judge0Output = data.output;
+  const result: Judge0Output | undefined = data?.output;
+  if (typeof result?.status?.id !== 'number') {
+    return failed('The server sent an answer that is not a program result. Try again in a minute.');
+  }
 
   // Judge0 answers 200 even when the program does not compile or crashes.
-  const succeeded = !result.status || result.status.id === JUDGE0_ACCEPTED;
+  const succeeded = result.status.id === JUDGE0_ACCEPTED;
   const details = [result.compile_output, result.stderr, result.message].filter(Boolean).join('\n').trim();
   return {
     output: result.stdout ?? '',
-    error: succeeded ? '' : details || result.status!.description,
+    error: succeeded ? '' : details || result.status.description,
     seconds: result.time === null ? null : Number(result.time),
     memoryKB: result.memory,
   };

@@ -8,7 +8,7 @@ export const ServerArchContent = () => (
         programs in those languages to Judge0. It can also compile and run Z-- for other clients, with a limit of 10 seconds,
         512 MB of memory and 1 MB of output.
       </p>
-      <img src="/server-structure.png" alt="Server Architecture" />
+      <img src="/server-structure.svg" alt="/api/zlang/compile goes to the Z-- controller, which runs the compiler to get LLVM IR and runs that with lli. /api/judge0/compile goes to the Judge0 controller, which calls the Judge0 API." />
     </div>
     <div className="bg-gray-900 p-6 rounded-lg border border-gray-800 mb-6">
       <h3 className="text-xl font-semibold text-white mb-4">Key Components</h3>

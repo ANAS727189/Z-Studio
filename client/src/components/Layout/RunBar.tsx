@@ -52,7 +52,7 @@ const RunBar = ({ activeLanguage, onLanguageChange, onRun, onStop, isRunning, is
             <Settings className="w-4 h-4 text-gray-400" />
             <label className="text-sm font-medium text-gray-300">Language:</label>
             <Select value={activeLanguage} onValueChange={onLanguageChange}>
-              <SelectTrigger className="w-[140px] sm:w-[180px] bg-[#0f0f17] border-[#1a1a24] text-gray-100 hover:bg-[#141421] focus:ring-purple-500/50">
+              <SelectTrigger aria-label="Language" className="w-[140px] sm:w-[180px] bg-[#0f0f17] border-[#1a1a24] text-gray-100 hover:bg-[#141421] focus:ring-purple-500/50">
                 <SelectValue placeholder="Select language" />
               </SelectTrigger>
               <SelectContent className="bg-[#0f0f17] border-[#1a1a24]">
@@ -89,13 +89,17 @@ const RunBar = ({ activeLanguage, onLanguageChange, onRun, onStop, isRunning, is
               <Activity className="w-3 h-3 text-green-400" />
               <span className="text-xs text-gray-400">Editor Ready</span>
             </div>
-            <div 
-              className="flex items-center space-x-2 px-3 py-1 bg-[#1a1a24] rounded-lg cursor-pointer hover:bg-[#2a2a34] transition-colors"
+            <button
+              type="button"
+              role="switch"
+              aria-checked={isAutoSave}
+              aria-label="Auto-save"
+              className="flex items-center space-x-2 px-3 py-1 bg-[#1a1a24] rounded-lg cursor-pointer hover:bg-[#2a2a34] transition-colors focus-visible:outline-2 focus-visible:outline-purple-400"
               onClick={onToggleAutoSave}
             >
               <Zap className="w-3 h-3 text-cyan-400" />
               <span className="text-xs text-gray-400">Auto-save: {isAutoSave ? 'ON' : 'OFF'}</span>
-            </div>
+            </button>
           </div>
           
           {/* One button for both, so that it keeps the focus when Run becomes Stop. */}

@@ -24,8 +24,8 @@ export const InstallationContent = () => (
 ├── client/           # Web code editor (client)
 ├── server/           # Backend server (routes Z-- and Judge0 calls)
 ├── Compiler/         # Z-- compiler: Lexer, Parser, AST, CodeGen
-├── docs/             # Language reference, examples, roadmap
-└── README.md`}
+├── docs/             # Language reference, architecture notes, diagrams
+└── Readme.md`}
       </pre>
     </div>
     <h3 className="text-xl font-semibold text-white mb-4">Install Dependencies</h3>
