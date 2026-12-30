@@ -282,7 +282,7 @@ export class Analyzer {
     } else if (type.kind === 'array') {
       if (value.size !== type.size) {
         this.report(`${node.name} has ${type.size} element${type.size === 1 ? '' : 's'}, so it can't be set to an array of ${value.size}`);
-      } else if (value.elem.kind !== type.elem.kind) {
+      } else if (value.elem && value.elem.kind !== type.elem.kind) {
         this.report(`${node.name} holds ${type.elem.kind === 'string' ? 'strings' : 'numbers'}, so it can't be set to an array of ${value.elem.kind === 'string' ? 'strings' : 'numbers'}`);
       }
     }

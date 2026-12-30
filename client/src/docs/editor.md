@@ -68,7 +68,7 @@ Click the gear at the top right.
 | **Word Wrap** | Breaks long lines to fit the window |
 | **Line Numbers** | Shows or hides the line numbers |
 | **Font Size** | From 10 to 24 |
-| **Theme** | Eleven color themes: Z Studio (the default), Dracula, Dark, Light, High Contrast, Monokai, Solarized Dark and Light, GitHub Dark and Light, and Night Owl |
+| **Editor Theme** | The colors of the code. Eleven themes: Z Studio (the default), Dracula, Dark, Light, High Contrast, Monokai, Solarized Dark and Light, GitHub Dark and Light, and Night Owl |
 
 ## Keyboard shortcuts
 

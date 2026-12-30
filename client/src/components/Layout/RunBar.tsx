@@ -8,22 +8,13 @@ import {
   SelectContent
 } from "../../components/ui/select";
 import { Play, Loader2, Square } from 'lucide-react';
+import { LANGUAGE_KEYS, LANGUAGES, type LanguageKey } from '../../lib/languages';
 
-const LANGUAGES = [
-  { value: 'cpp', label: 'C++' },
-  { value: 'c', label: 'C' },
-  { value: 'zmm', label: 'Z--' },
-  { value: 'java', label: 'Java' },
-  { value: 'python', label: 'Python' },
-  { value: 'javascript', label: 'JavaScript' },
-  { value: 'rust', label: 'Rust' },
-  { value: 'go', label: 'Go' },
-];
 const DOUBLE_CLICK_MS = 500;
 
 interface RunBarProps {
-  activeLanguage: string;
-  onLanguageChange: (value: string) => void;
+  activeLanguage: LanguageKey;
+  onLanguageChange: (language: LanguageKey) => void;
   onRun: () => void;
   onStop?: () => void; // only while something that can be stopped is running
   isRunning: boolean;
@@ -48,7 +39,7 @@ const RunBar = ({ activeLanguage, onLanguageChange, onRun, onStop, isRunning, is
           <SelectValue placeholder="Select language" />
         </SelectTrigger>
         <SelectContent>
-          {LANGUAGES.map(({ value, label }) => <SelectItem key={value} value={value}>{label}</SelectItem>)}
+          {LANGUAGE_KEYS.map(key => <SelectItem key={key} value={key}>{LANGUAGES[key].name}</SelectItem>)}
         </SelectContent>
       </Select>
       <Button

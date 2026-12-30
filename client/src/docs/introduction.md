@@ -2,7 +2,7 @@
 
 Z Studio is an online editor for Z--, a small programming language with a compiler written from scratch.
 
-Here is a complete Z-- program. Press **Run** to try it.
+Here is a complete Z-- program. Press **Run in the editor** to try it.
 
 ```zmm
 start
@@ -52,7 +52,7 @@ Z Studio is a student project, made for fun and for learning. It was inspired by
 | Learn how a compiler is built | [How the compiler works](/docs/compiler) |
 | Run Z Studio on your computer | [Run it locally](/docs/run-locally) |
 
-The programs in these docs are complete. You can run each one on the page, or copy it into the [editor](/z-studio/code-editor).
+The programs in these docs are complete. You can open each one in the [editor](/z-studio/code-editor) and run it there.
 
 ## Next steps
 

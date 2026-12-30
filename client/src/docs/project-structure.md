@@ -41,7 +41,9 @@ The compiler has no dependencies. Only `index.js` uses Node.js, so the rest work
 |---|---|
 | `pages` | One file for each page of the site |
 | `components/Layout` | The parts of the editor: tabs, input, output, Compiler panel |
-| `components/landing`, `components/sections` | The parts of the landing page |
+| `components/landing` | The parts of the landing page |
+| `components/docs` | The docs site: sidebar, search, Markdown. The pages are in `docs` |
+| `components/code`, `components/ui` | Small parts that several pages share |
 | `docs` | These docs, one Markdown file for each page |
 | `examples` | The programs behind **Examples**, with their list in `examples.json` |
 | `hooks` | Running, compiling while you type, underlining mistakes |

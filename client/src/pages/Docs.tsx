@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigationType, useParams } from 'react-router-dom';
 import { Menu, Search, X } from 'lucide-react';
 import Logo from '../components/landing/Logo';
@@ -11,11 +11,14 @@ import '../components/docs/docs.css';
 
 const SITE_TITLE = document.title;
 const isMac = /Mac|iPhone|iPad/.test(navigator.platform);
+let hasOpened = false; // the first page of a visit counts as going back too
 
 const Docs = () => {
   const { slug } = useParams();
   const { pathname, hash } = useLocation();
   const navigation = useNavigationType();
+  const pagesMenu = useRef<HTMLElement>(null);
+  const menuButton = useRef<HTMLButtonElement>(null);
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [isSearching, setIsSearching] = useState(false);
 
@@ -28,9 +31,20 @@ const Docs = () => {
     return () => { document.title = SITE_TITLE; };
   }, [page]);
 
-  // After App has scrolled a new page to its top.
+  // Only scrolls the list itself. scrollIntoView could move the whole page.
   useEffect(() => {
-    if (hash) document.getElementById(hash.slice(1))?.scrollIntoView();
+    const list = pagesMenu.current!;
+    const current = list.querySelector<HTMLElement>('[aria-current]');
+    if (!current) return;
+    const top = current.getBoundingClientRect().top - list.getBoundingClientRect().top;
+    if (top < 0 || top > list.clientHeight - current.offsetHeight) list.scrollTop += top - list.clientHeight / 2;
+  }, [page, isMenuOpen]);
+
+  // After App has scrolled a new page to its top. Going back keeps the place instead.
+  useEffect(() => {
+    const isBack = navigation === 'POP' && hasOpened;
+    if (hash && !isBack) document.getElementById(hash.slice(1))?.scrollIntoView();
+    hasOpened = true;
   }, [pathname, hash, navigation]);
 
   useEffect(() => {
@@ -40,7 +54,6 @@ const Docs = () => {
         event.preventDefault();
         setIsSearching(true);
       }
-      if (event.key === 'Escape') setIsMenuOpen(false);
     };
     addEventListener('keydown', onKeyDown);
     return () => removeEventListener('keydown', onKeyDown);
@@ -50,7 +63,7 @@ const Docs = () => {
     <div className="docs">
       <a href="#content" className="skip">Skip to content</a>
       <header>
-        <button type="button" className="menu" aria-label={isMenuOpen ? 'Close menu' : 'Open menu'} aria-expanded={isMenuOpen} onClick={() => setIsMenuOpen(!isMenuOpen)}>
+        <button type="button" className="menu" ref={menuButton} aria-label={isMenuOpen ? 'Close menu' : 'Open menu'} aria-expanded={isMenuOpen} onClick={() => setIsMenuOpen(!isMenuOpen)}>
           {isMenuOpen ? <X /> : <Menu />}
         </button>
         <Link to="/" className="name"><Logo /><span>Z Studio</span></Link>
@@ -64,7 +77,14 @@ const Docs = () => {
       </header>
 
       <div className="columns">
-        <nav className="pages" aria-label="Docs" data-open={isMenuOpen || undefined}>
+        <nav
+          ref={pagesMenu} className="pages" aria-label="Docs" data-open={isMenuOpen || undefined}
+          onKeyDown={event => {
+            if (event.key !== 'Escape' || !isMenuOpen) return;
+            setIsMenuOpen(false);
+            menuButton.current!.focus();
+          }}
+        >
           {GROUP_NAMES.map(group => (
             <section key={group}>
               <h2>{group}</h2>

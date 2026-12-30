@@ -49,8 +49,7 @@ const CodeEditorPage = () => {
     });
   }, []);
 
-  const set = <K extends keyof EditorSettings>(key: K) => (value: EditorSettings[K]) =>
-    setSettings(s => ({ ...s, [key]: value }));
+  const changeSettings = (change: Partial<EditorSettings>) => setSettings(s => ({ ...s, ...change }));
 
   const handleRun = () => {
     setPanel('run');
@@ -93,11 +92,11 @@ const CodeEditorPage = () => {
         files: Object.fromEntries(Object.entries(w.files).map(([name, f]) => [name, { ...f, savedCode: f.code }])),
       }));
     }
-    set('isAutoSave')(!settings.isAutoSave);
+    changeSettings({ isAutoSave: !settings.isAutoSave });
   };
 
-  const handleLanguageChange = (value: string) => {
-    setWorkspace(w => switchLanguage(w, value as LanguageKey));
+  const handleLanguageChange = (next: LanguageKey) => {
+    setWorkspace(w => switchLanguage(w, next));
     clear();
   };
 
@@ -106,18 +105,10 @@ const CodeEditorPage = () => {
       {/* One bar on wide screens. On small ones only the navbar stays on top. */}
       <div className="contents lg:flex">
         <Navbar
-          handleCopy={() => navigator.clipboard.writeText(code)}
-          handleReset={handleReset}
-          theme={settings.theme}
-          setTheme={set('theme')}
-          fontSize={settings.fontSize}
-          setFontSize={set('fontSize')}
-          showMinimap={settings.showMinimap}
-          setShowMinimap={set('showMinimap')}
-          wordWrap={settings.wordWrap}
-          setWordWrap={set('wordWrap')}
-          lineNumbers={settings.lineNumbers}
-          setLineNumbers={set('lineNumbers')}
+          settings={settings}
+          onSettingsChange={changeSettings}
+          onCopy={() => navigator.clipboard.writeText(code)}
+          onReset={handleReset}
           actions={
             <>
               <ExamplesButton onOpen={openExample} />
@@ -138,20 +129,14 @@ const CodeEditorPage = () => {
       <div className="flex-1 p-3 sm:px-4 sm:pb-4 lg:pt-1 grid grid-cols-1 lg:grid-cols-3 gap-3 sm:gap-4 min-h-0">
         <div className="col-span-1 lg:col-span-2 flex flex-col min-h-0 h-[50vh] lg:h-auto">
           <CodeEditorBox
-            activeLanguage={language}
-            files={files}
+            workspace={workspace}
+            settings={settings}
             diagnostics={compilation?.diagnostics ?? NO_DIAGNOSTICS}
             cursorTarget={cursorTarget}
-            activeFile={activeFile}
-            setActiveFile={name => setWorkspace(w => ({ ...w, activeFile: name }))}
             onChange={handleChange}
-            theme={settings.theme}
-            fontSize={settings.fontSize}
-            showMinimap={settings.showMinimap}
-            wordWrap={settings.wordWrap}
-            lineNumbers={settings.lineNumbers}
-            onAddFile={() => setWorkspace(w => addFile(w, language))}
             onSave={handleSave}
+            onSelectFile={name => setWorkspace(w => ({ ...w, activeFile: name }))}
+            onAddFile={() => setWorkspace(w => addFile(w, language))}
             onCloseFile={handleCloseFile}
             onRenameFile={handleRenameFile}
             onEditorMount={setEditor}

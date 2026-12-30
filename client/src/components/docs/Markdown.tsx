@@ -3,7 +3,7 @@ import type { Token, Tokens } from 'marked';
 import { Info, Lightbulb, TriangleAlert } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import CodeBlock from './CodeBlock';
-import { headingId, plainText, unescape } from './pages';
+import { headingId, plainText, decodeEntities } from './pages';
 
 const ALERTS = {
   NOTE: { name: 'Note', Icon: Info },
@@ -60,12 +60,12 @@ function render(token: Token): ReactNode {
     case 'link': return token.href.startsWith('/') || token.href.startsWith('#')
       ? <Link to={token.href}>{all(token.tokens)}</Link>
       : <a href={token.href}>{all(token.tokens)}</a>;
-    case 'codespan': return <code>{unescape(token.text)}</code>;
+    case 'codespan': return <code>{decodeEntities(token.text)}</code>;
     case 'strong': return <strong>{all(token.tokens)}</strong>;
     case 'em': return <em>{all(token.tokens)}</em>;
     case 'br': return <br />;
     case 'space': return null;
-    default: return 'tokens' in token && token.tokens ? all(token.tokens) : unescape('text' in token ? token.text : token.raw);
+    default: return 'tokens' in token && token.tokens ? all(token.tokens) : decodeEntities('text' in token ? token.text : token.raw);
   }
 }
 

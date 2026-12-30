@@ -31,16 +31,27 @@ function sectionsOf(page: DocsPage): Section[] {
 
 let index: Section[] | null = null;
 
-const startsWord = (text: string, word: string) => (` ${text}`).includes(` ${word}`);
+// How much a word counts, at the start of a word in the text and inside one.
+const WEIGHTS = {
+  pageTitle: { start: 12, inside: 0 },
+  titleOfSection: { start: 4, inside: 0 }, // the page's own start should come before its sections
+  heading: { start: 10, inside: 5 },
+  text: { start: 2, inside: 1 },
+};
+
+function points(text: string, word: string, { start, inside }: { start: number; inside: number }) {
+  const lower = ` ${text.toLowerCase()}`;
+  return lower.includes(` ${word}`) ? start : lower.includes(word) ? inside : 0;
+}
 
 function score({ page, heading, text }: Section, words: string[]): number {
-  const [title, head, body] = [page.title, heading, text].map(part => part.toLowerCase());
   let total = 0;
   for (const word of words) {
-    const points = (startsWord(title, word) ? (heading ? 4 : 12) : 0) + (startsWord(head, word) ? 10 : head.includes(word) ? 5 : 0)
-      + (startsWord(body, word) ? 2 : body.includes(word) ? 1 : 0);
-    if (points === 0) return 0; // every word has to be there
-    total += points;
+    const found = points(page.title, word, heading ? WEIGHTS.titleOfSection : WEIGHTS.pageTitle)
+      + points(heading, word, WEIGHTS.heading)
+      + points(text, word, WEIGHTS.text);
+    if (found === 0) return 0; // every word has to be there
+    total += found;
   }
   return total;
 }
@@ -50,9 +61,9 @@ export function search(query: string): Hit[] {
   if (words.length === 0) return [];
   index ??= PAGES.flatMap(sectionsOf);
   return index
-    .map(section => ({ section, points: score(section, words) }))
-    .filter(({ points }) => points > 0)
-    .sort((a, b) => b.points - a.points)
+    .map(section => ({ section, total: score(section, words) }))
+    .filter(({ total }) => total > 0)
+    .sort((a, b) => b.total - a.total)
     .slice(0, SHOWN)
     .map(({ section }) => {
       const text = section.text.replace(/\s+/g, ' ').trim();

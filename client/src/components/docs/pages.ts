@@ -47,13 +47,14 @@ export function plainText(tokens: Token[]): string {
       return [header, ...rows].flat().map(cell => plainText(cell.tokens)).join(' ');
     }
     if (token.type === 'list') return (token as Tokens.List).items.map(item => plainText(item.tokens)).join(' ');
-    return 'tokens' in token && token.tokens ? plainText(token.tokens) : 'text' in token ? unescape(token.text) : '';
+    return 'tokens' in token && token.tokens ? plainText(token.tokens) : 'text' in token ? decodeEntities(token.text) : '';
   }).join('');
 }
 
+const ENTITIES: Record<string, string> = { '&amp;': '&', '&lt;': '<', '&gt;': '>', '&quot;': '"', '&#39;': "'" };
+
 // marked leaves entities in text for HTML to resolve. React shows text as it is.
-export const unescape = (text: string) =>
-  text.replace(/&(amp|lt|gt|quot|#39);/g, (_, name) => ({ amp: '&', lt: '<', gt: '>', quot: '"', '#39': "'" })[name as 'amp']!);
+export const decodeEntities = (text: string) => text.replace(/&(?:amp|lt|gt|quot|#39);/g, entity => ENTITIES[entity]);
 
 function readPage(slug: string, group: string): DocsPage {
   const [title, description, ...body] = marked.lexer(files[`../../docs/${slug}.md`]).filter(token => token.type !== 'space');

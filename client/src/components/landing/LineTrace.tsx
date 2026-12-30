@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { compile, type SourceRange } from '@compiler/compile.js';
 import { compileToWat } from '@compiler/wasm-wat.js';
 import { astRows } from '../../lib/astRows';
-import { colorLine } from '../../lib/outputColors';
+import ColoredLine, { type GeneratedLanguage } from '../code/ColoredLine';
 import { highlight } from '../code/highlight';
 
 const PROGRAM = `start
@@ -38,11 +38,9 @@ function trace(line: number) {
   };
 }
 
-const Code = ({ language, label, lines }: { language: 'ir' | 'wasm'; label: string; lines: string[] }) => (
+const Code = ({ language, label, lines }: { language: GeneratedLanguage; label: string; lines: string[] }) => (
   <div className="trace-code" role="region" aria-label={label} tabIndex={0}>
-    {lines.map((text, i) => (
-      <div key={i}>{colorLine(language, text.trim()).map(([color, part], j) => <span key={j} className={color}>{part}</span>)}</div>
-    ))}
+    {lines.map((text, i) => <div key={i}><ColoredLine language={language} text={text.trim()} /></div>)}
   </div>
 );
 

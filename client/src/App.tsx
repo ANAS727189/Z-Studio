@@ -1,5 +1,6 @@
-import { lazy, Suspense, useLayoutEffect } from "react"
-import { Route, Routes, useLocation, useNavigationType } from "react-router-dom"
+import { lazy, Suspense } from "react"
+import { Route, Routes } from "react-router-dom"
+import { useScrollPosition } from "./hooks/useScrollPosition"
 import { LandingPage, CodeEditorPage, NotFound } from "./pages/page.ts"
 
 const DocsNotLoaded = () => (
@@ -13,13 +14,7 @@ const DocsNotLoaded = () => (
 const Docs = lazy(() => import("./pages/Docs.tsx").catch(() => ({ default: DocsNotLoaded })))
 
 function App() {
-  const { pathname } = useLocation()
-  const isBack = useNavigationType() === 'POP'
-
-  // A new page starts at the top. Going back keeps the browser's own position.
-  useLayoutEffect(() => {
-    if (!isBack) window.scrollTo(0, 0)
-  }, [pathname, isBack])
+  useScrollPosition()
 
   return (
     <Suspense>
