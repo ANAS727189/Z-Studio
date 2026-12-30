@@ -46,7 +46,7 @@ const VirtualRows = ({ count, rowHeight, minWidth, children, scrollTo, scrollKey
       ref={box}
       tabIndex={0}
       onScroll={() => setTop(Math.floor(box.current!.scrollTop / rowHeight) * rowHeight)}
-      className={`overflow-auto outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-purple-500/60 ${className}`}
+      className={`overflow-auto focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-azure ${className}`}
       {...rest}
     >
       <div className="min-w-full" style={{ height: count * rowHeight, width: minWidth }}>

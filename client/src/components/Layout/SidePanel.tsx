@@ -30,8 +30,8 @@ const SidePanel = ({ panel, onPanelChange, hasCompiler, stages, editor, children
       {hasCompiler && (
         <TabList
           label="Side panel" tabs={PANELS} active={panel} controls="side-panel" onChange={onPanelChange}
-          className="self-start gap-1 rounded-lg border border-[#1a1a24] bg-[#0f0f17] p-1"
-          tabClassName={active => `rounded-md px-3 py-1 text-xs font-medium ${active ? 'bg-[#2a2a34] text-gray-100' : 'text-gray-400 hover:text-gray-200'}`}
+          className="self-start gap-1"
+          tabClassName="px-4 py-1.5"
         />
       )}
       <div
@@ -41,7 +41,7 @@ const SidePanel = ({ panel, onPanelChange, hasCompiler, stages, editor, children
       >
         {showCompiler && <CompilerView stages={stages} editor={editor} tab={tab} onTabChange={setTab} />}
         {/* Only hidden, to keep what is typed for a program that waits for input. */}
-        <div className={showCompiler ? 'hidden' : 'flex flex-col lg:grid lg:grid-cols-1 lg:grid-rows-2 lg:flex-1 gap-3 sm:gap-6 min-h-0'}>
+        <div className={showCompiler ? 'hidden' : 'flex flex-col lg:grid lg:grid-cols-1 lg:grid-rows-2 lg:auto-rows-[minmax(0,1fr)] lg:flex-1 gap-3 min-h-0'}>
           {children}
         </div>
       </div>

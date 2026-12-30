@@ -1,14 +1,14 @@
 // Light colouring for the generated code. Returns [class, text] pairs.
 
 export const COLORS = {
-  keyword: 'text-purple-300',
-  type: 'text-cyan-300',
-  number: 'text-amber-300',
-  string: 'text-green-300',
-  name: 'text-gray-100',
-  label: 'text-pink-300',
-  dim: 'text-gray-500',
-  plain: 'text-gray-400',
+  keyword: 'text-azure',
+  type: 'text-mint',
+  number: 'text-[#c9b8ff]',
+  string: 'text-[#ffc2a8]',
+  name: 'text-snow',
+  label: 'text-amber',
+  dim: 'text-dim',
+  plain: 'text-soft',
 };
 
 type Rule = [color: keyof typeof COLORS, pattern: string];

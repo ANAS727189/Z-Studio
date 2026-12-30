@@ -179,7 +179,7 @@
 }
 /* Source picked in the compiler view. */
 .monaco-editor .linked-source {
-  background: rgb(168 85 247 / 0.3);
+  background: rgb(28 150 232 / 0.35);
   border-radius: 2px;
 }
 

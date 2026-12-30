@@ -24,15 +24,17 @@ interface Stored {
   workspace: Workspace;
   input: string;
   settings: EditorSettings;
+  version?: number;
 }
 
 const STORAGE_KEY = 'z-studio:editor';
+const VERSION = 2; // before 2, 'dracula' was stored for everyone who never picked a theme
 
 // The files as this browser tab last read or wrote them, to tell its own changes from another tab's.
 let synced: Workspace['files'] = {};
 
 const DEFAULT_SETTINGS: EditorSettings = {
-  theme: 'dracula',
+  theme: 'z-studio',
   fontSize: 14,
   showMinimap: false,
   wordWrap: true,
@@ -150,13 +152,15 @@ export function loadEditor(): Stored {
   }
   const { files, activeFile } = stored.workspace;
   synced = files;
+  const settings = { ...DEFAULT_SETTINGS, ...stored.settings };
+  if (!stored.version && settings.theme === 'dracula') settings.theme = DEFAULT_SETTINGS.theme;
   return {
     workspace: {
       files: Object.fromEntries(Object.entries(files).map(([name, f]) => [name, { ...f, code: f.savedCode }])),
       activeFile,
     },
     input: typeof stored.input === 'string' ? stored.input : '',
-    settings: { ...DEFAULT_SETTINGS, ...stored.settings },
+    settings,
   };
 }
 
@@ -164,7 +168,7 @@ export function storeEditor(state: Stored) {
   try {
     const { files, activeFile } = state.workspace;
     const merged = mergeFiles(synced, files, readStored()?.workspace.files ?? files, activeFile);
-    localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...state, workspace: { files: merged, activeFile } }));
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...state, workspace: { files: merged, activeFile }, version: VERSION }));
     synced = files;
   } catch {
     // Storage is full or blocked. The editor still works, it just will not survive a refresh.

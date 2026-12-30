@@ -1,5 +1,6 @@
 import { useState, type KeyboardEvent } from 'react';
 import { BookOpen } from 'lucide-react';
+import { Button } from '../ui/button';
 import { Dialog } from '../ui/dialog';
 import { EXAMPLES, type Example } from '../../examples';
 
@@ -22,16 +23,10 @@ const ExamplesButton = ({ onOpen }: { onOpen: (example: Example) => void }) => {
 
   return (
     <>
-      <button
-        type="button"
-        onClick={() => setIsOpen(true)}
-        aria-label="Examples"
-        aria-haspopup="dialog"
-        className="flex cursor-pointer items-center gap-2 rounded-lg p-2 text-sm text-gray-300 transition-colors hover:bg-[#1a1a24] hover:text-white"
-      >
-        <BookOpen className="h-4 w-4" />
+      <Button onClick={() => setIsOpen(true)} aria-label="Examples" aria-haspopup="dialog" className="px-2.5">
+        <BookOpen />
         <span className="hidden sm:inline">Examples</span>
-      </button>
+      </Button>
       {isOpen && (
         <Dialog
           title="Examples"
@@ -48,10 +43,10 @@ const ExamplesButton = ({ onOpen }: { onOpen: (example: Example) => void }) => {
                     setIsOpen(false);
                     onOpen(example);
                   }}
-                  className="grid w-full cursor-pointer gap-x-4 rounded-lg px-3 py-2 text-left outline-none transition-colors hover:bg-[#1a1a24] focus-visible:bg-[#1a1a24] focus-visible:ring-1 focus-visible:ring-purple-500 sm:grid-cols-[11rem_1fr] sm:items-baseline"
+                  className="grid w-full cursor-pointer gap-x-4 rounded-xl px-3 py-2 text-left transition-colors hover:bg-line focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-azure sm:grid-cols-[11rem_1fr] sm:items-baseline"
                 >
-                  <span className="text-sm font-medium text-gray-100">{example.name}</span>
-                  <span className="text-xs text-gray-400">{example.about}</span>
+                  <span className="text-sm font-semibold">{example.name}</span>
+                  <span className="text-sm text-soft">{example.about}</span>
                 </button>
               </li>
             ))}

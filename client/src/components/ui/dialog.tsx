@@ -1,5 +1,6 @@
 import { useId, useLayoutEffect, useRef, type ReactNode } from 'react';
 import { X } from 'lucide-react';
+import { Button } from './button';
 
 interface DialogProps {
   title: string;
@@ -28,22 +29,15 @@ export function Dialog({ title, description, onClose, children }: DialogProps) {
       aria-describedby={`${id}-description`}
       onClose={() => !ref.current?.open && onClose()}
       onClick={e => e.target === ref.current && onClose()}
-      className="m-auto w-[calc(100%-1.5rem)] max-w-xl max-h-[85dvh] overflow-hidden rounded-xl border border-[#2a2a34] bg-[#0f0f17] text-gray-200 shadow-2xl backdrop:bg-black/60"
+      className="m-auto w-[calc(100%-1.5rem)] max-w-xl max-h-[85dvh] overflow-hidden rounded-2xl border border-line bg-raised text-snow shadow-xl shadow-ink/40 backdrop:bg-ink/70"
     >
       <div className="flex max-h-[85dvh] flex-col">
-        <div className="flex items-start justify-between gap-4 border-b border-[#1a1a24] px-4 py-3">
+        <div className="flex items-start justify-between gap-4 border-b border-line py-3 pl-5 pr-3">
           <div>
-            <h2 id={`${id}-title`} className="text-base font-semibold text-white">{title}</h2>
-            <p id={`${id}-description`} className="mt-0.5 text-xs text-gray-400">{description}</p>
+            <h2 id={`${id}-title`} className="text-lg font-bold">{title}</h2>
+            <p id={`${id}-description`} className="text-sm text-soft">{description}</p>
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Close"
-            className="cursor-pointer rounded-lg p-2 text-gray-400 transition-colors hover:bg-[#1a1a24] hover:text-white"
-          >
-            <X className="h-4 w-4" />
-          </button>
+          <Button size="icon" onClick={onClose} aria-label="Close"><X /></Button>
         </div>
         {children}
       </div>

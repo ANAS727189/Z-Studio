@@ -1,6 +1,7 @@
 import React, { useCallback, useLayoutEffect, useRef } from 'react';
-import { Card, CardContent, CardHeader } from '../ui/card';
-import { Monitor, Loader2, AlertCircle, CheckCircle, Copy, Download, Clock, MemoryStick, Square, Keyboard } from 'lucide-react';
+import { Button } from '../ui/button';
+import { Card, CardContent, CardFooter, CardHeader } from '../ui/card';
+import { Loader2, AlertCircle, CheckCircle, Copy, Download, Clock, MemoryStick, Square, Keyboard } from 'lucide-react';
 import type { BrowserResult } from '../../utils/runInBrowser';
 import type { CodeLocation } from '../../hooks/useProblems';
 import ErrorText from './ErrorText';
@@ -66,16 +67,16 @@ const OutputBox: React.FC<OutputBoxProps> = ({ result, isLoading, onInput, onGoT
   const isWaiting = result?.typing === 'needed';
 
   const status = isWaiting
-    ? { icon: <Keyboard className="w-4 h-4 text-amber-300" />, text: 'Waiting for input', color: 'text-amber-300' }
+    ? { icon: <Keyboard />, text: 'Waiting for input', color: 'text-amber' }
     : isLoading
-    ? { icon: <Loader2 className="w-4 h-4 text-blue-400 animate-spin" />, text: 'Executing...', color: 'text-blue-400' }
-    : error
-      ? { icon: <AlertCircle className="w-4 h-4 text-red-400" />, text: 'Error', color: 'text-red-400' }
-      : result?.isStopped
-        ? { icon: <Square className="w-4 h-4 text-gray-400" />, text: 'Stopped', color: 'text-gray-300' }
-      : result
-        ? { icon: <CheckCircle className="w-4 h-4 text-green-400" />, text: 'Output', color: 'text-green-400' }
-        : { icon: <Monitor className="w-4 h-4 text-gray-400" />, text: 'Standard Output', color: 'text-gray-400' };
+      ? { icon: <Loader2 className="animate-spin" />, text: 'Executing...', color: 'text-azure' }
+      : error
+        ? { icon: <AlertCircle />, text: 'Error', color: 'text-coral' }
+        : result?.isStopped
+          ? { icon: <Square />, text: 'Stopped', color: 'text-soft' }
+          : result
+            ? { icon: <CheckCircle />, text: 'Output', color: 'text-mint' }
+            : { icon: null, text: 'Standard Output', color: '' };
 
   const handleCopy = () => navigator.clipboard.writeText(text);
 
@@ -89,112 +90,58 @@ const OutputBox: React.FC<OutputBoxProps> = ({ result, isLoading, onInput, onGoT
   };
 
   return (
-    <Card className="h-full bg-[#0f0f17] border-[#1a1a24] shadow-lg flex flex-col w-full">
-      <CardHeader className="bg-[#1a1a24] border-b border-[#2a2a34] py-2 sm:py-3 flex-shrink-0">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center space-x-2">
-            {status.icon}
-            <h3 className={`text-sm font-semibold ${status.color}`}>
-              {status.text}
-            </h3>
-            <p role="status" className="sr-only">{ending}</p>
-          </div>
-          <div className="flex items-center space-x-1">
-            {text && (
-              <button
-                onClick={handleCopy}
-                className="p-1 text-gray-400 hover:text-gray-200 hover:bg-[#2a2a34] rounded transition-colors"
-                title="Copy output"
-              >
-                <Copy className="w-3 h-3" />
-              </button>
-            )}
-            {text && (
-              <button
-                onClick={handleDownload}
-                className="p-1 text-gray-400 hover:text-gray-200 hover:bg-[#2a2a34] rounded transition-colors"
-                title="Download output"
-              >
-                <Download className="w-3 h-3" />
-              </button>
-            )}
-          </div>
+    <Card className="h-full">
+      <CardHeader>
+        <div className={`flex items-center gap-2 [&_svg]:size-4 ${status.color}`}>
+          {status.icon}
+          <h3 className="text-sm font-semibold">{status.text}</h3>
+          <p role="status" className="sr-only">{ending}</p>
         </div>
-      </CardHeader>
-      
-      <CardContent className="p-0 flex-1 flex flex-col min-h-0">
-        <div className="flex-1 overflow-hidden">
-          <div ref={box} tabIndex={-1} onScroll={onScroll} onWheel={onWheel} className="p-3 sm:p-4 h-full outline-none overflow-y-auto scrollbar-thin scrollbar-thumb-[#2a2a34] scrollbar-track-[#0f0f17]">
-            {isLoading && !result ? (
-              <div className="flex items-center justify-center h-full">
-                <div className="text-center">
-                  <Loader2 className="w-6 h-6 sm:w-8 sm:h-8 text-blue-400 animate-spin mx-auto mb-3 sm:mb-4" />
-                  <p className="text-gray-400 text-xs sm:text-sm">Executing code...</p>
-                  <div className="mt-2 text-xs text-gray-500">
-                    <span className="hidden sm:inline">This may take a few moments...</span>
-                    <span className="sm:hidden">Please wait...</span>
-                  </div>
-                </div>
-              </div>
-            ) : result ? (
-              <div ref={content} className="space-y-3 font-mono text-xs sm:text-sm leading-relaxed">
-                {(result.output || result.typing) && (
-                  <pre className="whitespace-pre-wrap break-words text-gray-100 bg-[#1a1a24] p-2 sm:p-3 rounded-lg border border-[#2a2a34]">
-                    <OutputText text={result.output} />
-                    {result.typing && <ProgramInput isNeeded={isWaiting} onSend={onInput} />}
-                  </pre>
-                )}
-                {note && <p className="text-gray-400">{note}</p>}
-                {error && (
-                  <pre className="whitespace-pre-wrap break-words text-red-400 bg-red-900/10 p-2 sm:p-3 rounded-lg border border-red-400/20">
-                    <ErrorText text={error} onGoTo={onGoToError} />
-                  </pre>
-                )}
-                {!result.output && !error && !note && !isLoading && (
-                  <p className="text-gray-500">The program finished without printing anything.</p>
-                )}
-              </div>
-            ) : (
-              <div className="flex items-center justify-center h-full text-center">
-                <div>
-                  <Monitor className="w-8 h-8 sm:w-12 sm:h-12 text-gray-600 mx-auto mb-3 sm:mb-4" />
-                  <p className="text-gray-400 text-xs sm:text-sm">
-                    <span className="hidden sm:inline">Output will appear here...</span>
-                    <span className="sm:hidden">Output here...</span>
-                  </p>
-                  <p className="text-gray-600 text-xs mt-1">
-                    <span className="hidden sm:inline">Click "Run Code" to execute</span>
-                    <span className="sm:hidden">Click "Run" to execute</span>
-                  </p>
-                </div>
-              </div>
-            )}
+        {text && (
+          <div className="flex items-center">
+            <Button size="icon" onClick={handleCopy} title="Copy output"><Copy /></Button>
+            <Button size="icon" onClick={handleDownload} title="Download output"><Download /></Button>
           </div>
+        )}
+      </CardHeader>
+
+      <CardContent>
+        <div ref={box} tabIndex={-1} onScroll={onScroll} onWheel={onWheel} className="h-full overflow-y-auto px-4 py-3 font-mono text-xs leading-relaxed outline-none sm:text-sm">
+          {result ? (
+            <div ref={content} className="space-y-3">
+              {(result.output || result.typing) && (
+                <pre className="whitespace-pre-wrap break-words">
+                  <OutputText text={result.output} />
+                  {result.typing && <ProgramInput isNeeded={isWaiting} onSend={onInput} />}
+                </pre>
+              )}
+              {note && <p className="text-soft">{note}</p>}
+              {error && (
+                <pre className="whitespace-pre-wrap break-words text-coral">
+                  <ErrorText text={error} onGoTo={onGoToError} />
+                </pre>
+              )}
+              {!result.output && !error && !note && !isLoading && (
+                <p className="text-soft">The program finished without printing anything.</p>
+              )}
+            </div>
+          ) : !isLoading && (
+            <p className="text-dim">Output will appear here...</p>
+          )}
         </div>
       </CardContent>
 
-      <div className="bg-[#1a1a24] border-t border-[#2a2a34] px-3 sm:px-4 py-2 flex-shrink-0">
-        <div className="flex items-center justify-between text-xs">
-          <div className="flex items-center space-x-2 sm:space-x-4">
-            {typeof result?.seconds === 'number' && (
-              <div className="flex items-center space-x-1 text-gray-400">
-                <Clock className="w-3 h-3" />
-                <span>{result.seconds.toFixed(3)}s</span>
-              </div>
-            )}
-            {typeof result?.memoryKB === 'number' && (
-              <div className="flex items-center space-x-1 text-gray-400">
-                <MemoryStick className="w-3 h-3" />
-                <span>{result.memoryKB}KB</span>
-              </div>
-            )}
-          </div>
-          <div className="flex items-center space-x-2">
-            <div className={`w-2 h-2 rounded-full ${isWaiting ? 'bg-amber-300' : isLoading ? 'bg-blue-400' : 'bg-green-400'}`}></div>
-            <span className="text-gray-400">{isWaiting ? 'Waiting' : isLoading ? 'Running' : 'Ready'}</span>
-          </div>
-        </div>
-      </div>
+      {(isLoading || typeof result?.seconds === 'number') && (
+        <CardFooter className="[&_svg]:size-3.5">
+          {isLoading && <span>Running</span>}
+          {typeof result?.seconds === 'number' && (
+            <span className="flex items-center gap-1.5"><Clock />{result.seconds.toFixed(3)}s</span>
+          )}
+          {typeof result?.memoryKB === 'number' && (
+            <span className="flex items-center gap-1.5"><MemoryStick />{result.memoryKB}KB</span>
+          )}
+        </CardFooter>
+      )}
     </Card>
   );
 };

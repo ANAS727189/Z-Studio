@@ -102,38 +102,41 @@ const CodeEditorPage = () => {
   };
 
   return (
-    <div className="min-h-screen lg:h-screen flex flex-col bg-[#060111] lg:overflow-hidden">
-      <Navbar
-        handleCopy={() => navigator.clipboard.writeText(code)}
-        handleReset={handleReset}
-        theme={settings.theme}
-        setTheme={set('theme')}
-        fontSize={settings.fontSize}
-        setFontSize={set('fontSize')}
-        showMinimap={settings.showMinimap}
-        setShowMinimap={set('showMinimap')}
-        wordWrap={settings.wordWrap}
-        setWordWrap={set('wordWrap')}
-        lineNumbers={settings.lineNumbers}
-        setLineNumbers={set('lineNumbers')}
-        actions={
-          <>
-            <ExamplesButton onOpen={openExample} />
-            <ShareButton language={language} code={code} input={input} onNotice={setNotice} />
-          </>
-        }
-      />
-      <RunBar
-        activeLanguage={language}
-        onLanguageChange={handleLanguageChange}
-        onRun={handleRun}
-        onStop={stop}
-        isRunning={isRunning}
-        isAutoSave={settings.isAutoSave}
-        onToggleAutoSave={toggleAutoSave}
-      />
-      <div className="flex-1 p-3 sm:p-6 grid grid-cols-1 lg:grid-cols-3 gap-3 sm:gap-6 min-h-0">
-        <div className="col-span-1 lg:col-span-2 flex flex-col min-h-0 h-[60vh] lg:h-auto">
+    <div className="min-h-screen lg:h-screen flex flex-col bg-navy lg:overflow-hidden">
+      {/* One bar on wide screens. On small ones only the navbar stays on top. */}
+      <div className="contents lg:flex">
+        <Navbar
+          handleCopy={() => navigator.clipboard.writeText(code)}
+          handleReset={handleReset}
+          theme={settings.theme}
+          setTheme={set('theme')}
+          fontSize={settings.fontSize}
+          setFontSize={set('fontSize')}
+          showMinimap={settings.showMinimap}
+          setShowMinimap={set('showMinimap')}
+          wordWrap={settings.wordWrap}
+          setWordWrap={set('wordWrap')}
+          lineNumbers={settings.lineNumbers}
+          setLineNumbers={set('lineNumbers')}
+          actions={
+            <>
+              <ExamplesButton onOpen={openExample} />
+              <ShareButton language={language} code={code} input={input} onNotice={setNotice} />
+            </>
+          }
+        />
+        <RunBar
+          activeLanguage={language}
+          onLanguageChange={handleLanguageChange}
+          onRun={handleRun}
+          onStop={stop}
+          isRunning={isRunning}
+          isAutoSave={settings.isAutoSave}
+          onToggleAutoSave={toggleAutoSave}
+        />
+      </div>
+      <div className="flex-1 p-3 sm:px-4 sm:pb-4 lg:pt-1 grid grid-cols-1 lg:grid-cols-3 gap-3 sm:gap-4 min-h-0">
+        <div className="col-span-1 lg:col-span-2 flex flex-col min-h-0 h-[50vh] lg:h-auto">
           <CodeEditorBox
             activeLanguage={language}
             files={files}
@@ -155,10 +158,10 @@ const CodeEditorPage = () => {
           />
         </div>
         <SidePanel panel={panel} onPanelChange={setPanel} hasCompiler={language === 'zmm'} stages={stages} editor={editor}>
-          <div className="min-h-0 h-64 lg:h-auto">
+          <div className="min-h-0 h-34 lg:h-auto">
             <InputBox input={input} onChange={setInput} canTypeLater={language === 'zmm'} />
           </div>
-          <div className="min-h-0 h-64 lg:h-auto">
+          <div className="min-h-0 h-80 lg:row-span-2 lg:h-auto">
             <OutputBox
               result={result}
               isLoading={isRunning}

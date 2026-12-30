@@ -34,8 +34,9 @@ interface PaneProps {
 }
 
 const ROW = 'relative flex items-center font-mono text-xs whitespace-pre cursor-pointer';
-const LINKED = 'bg-purple-500/20 shadow-[inset_2px_0_0_#a855f7]';
-const IDLE = 'hover:bg-white/5';
+// Dim text is too faint on the lighter background.
+const LINKED = 'bg-raised shadow-[inset_3px_0_0_var(--color-coral)] [&_.text-dim]:text-soft';
+const IDLE = 'hover:bg-raised/60';
 
 // Moves from one selectable item to the next, skipping the ones that link to nothing.
 function step(count: number, from: number, by: 1 | -1, isUsable: (index: number) => boolean) {
@@ -148,7 +149,7 @@ const CodePane = ({ language, code, ast, ranges, runtime, range, picked, onPick,
             <div
               key={`fold-${row.fold}`} {...shared} aria-selected={current === i} aria-expanded={isOpen}
               onClick={() => { choose(i); toggle(row.fold); }}
-              className={`${ROW} ${IDLE} text-gray-400 bg-[#0f0f17] ${current === i ? 'text-gray-100' : ''}`}
+              className={`${ROW} ${IDLE} ${current === i ? 'text-snow bg-raised' : 'text-soft'}`}
             >
               <Icon className="w-3 h-3 mx-2 shrink-0" />
               {FOLD_LABELS[language][row.fold]} ({end - start} lines)
@@ -161,7 +162,7 @@ const CodePane = ({ language, code, ast, ranges, runtime, range, picked, onPick,
             key={row.line} {...shared} aria-selected={isLinked} onClick={() => choose(i)}
             className={`${ROW} ${isLinked ? LINKED : ranges[row.line] ? IDLE : 'cursor-default'}`}
           >
-            <span className="pl-2 pr-4 text-gray-600 select-none text-right" style={{ width: `calc(${gutter}ch + 1.5rem)` }}>
+            <span className="pl-2 pr-4 text-dim select-none text-right" style={{ width: `calc(${gutter}ch + 1.5rem)` }}>
               {row.line + 1}
             </span>
             {/* One flex item, so copied text stays on one line. */}
@@ -178,7 +179,7 @@ const CodePane = ({ language, code, ast, ranges, runtime, range, picked, onPick,
 // Made only while its tab is open, so typing is not slowed down otherwise.
 const WasmPane = ({ source, ...pane }: PaneProps & { source: string; ast: AstNode }) => {
   const result = useMemo(() => compileToWat(source), [source]);
-  if (!result) return <p className="p-4 text-sm text-gray-400">This program is too deeply nested to show here.</p>;
+  if (!result) return <p className="p-4 text-sm text-soft">This program is too deeply nested to show here.</p>;
   return <CodePane language="wasm" code={result.wat} ranges={result.lines} runtime={result.runtime} {...pane} />;
 };
 
@@ -250,14 +251,14 @@ const AstPane = ({ ast, range, picked, onPick, onOpen }: PaneProps & { ast: AstN
           >
             {row.hasChildren ? (
               <span
-                className="p-1 -m-1 mr-0 text-gray-500 hover:text-gray-200"
+                className="p-1 -m-1 mr-0 text-dim hover:text-snow"
                 onClick={event => { event.stopPropagation(); toggle(row.key); }}
               >
                 <Icon className="w-3 h-3" />
               </span>
             ) : <span className="w-4" />}
             <span>
-              {row.role && <span className="text-gray-500">{row.role}: </span>}
+              {row.role && <span className="text-dim">{row.role}: </span>}
               <span className={row.node ? COLORS.keyword : COLORS.dim}>{row.name}</span>
               {row.detail && (
                 <span className={row.tone === 'operator' ? COLORS.label : COLORS[row.tone ?? 'name']}> {row.detail}</span>
@@ -285,7 +286,7 @@ function tokenColor(type: string) {
   if (type === 'NUMBER' || type === 'BOOLEAN') return COLORS.number;
   if (type === 'STRING') return COLORS.string;
   if (type === 'IDENT') return COLORS.name;
-  if (type === 'ERROR') return 'text-red-400';
+  if (type === 'ERROR') return 'text-coral';
   if (type === 'NEWLINE') return COLORS.dim;
   return KEYWORDS.has(type) ? COLORS.keyword : COLORS.label;
 }
@@ -379,17 +380,17 @@ const TokenPane = ({ tokens, range, picked, onPick, onOpen }: PaneProps & { toke
           const isContinued = i > 0 && tokens[rows[i - 1][0]].line === line;
           return (
             <div key={i} role="presentation" className="flex items-center" style={{ height: TOKEN_ROW_HEIGHT, gap: CHIP_GAP }}>
-              <span className="pr-3 text-right text-xs font-mono text-gray-600 select-none shrink-0" style={{ width: GUTTER - CHIP_GAP }}>
+              <span className="pr-3 text-right text-xs font-mono text-dim select-none shrink-0" style={{ width: GUTTER - CHIP_GAP }}>
                 {isContinued ? '' : line}
               </span>
               {rows[i].map(n => (
                 <div
                   key={n} id={`token-${n}`} role="option" aria-selected={linked.has(n)} onClick={() => choose(n)}
-                  className={`shrink-0 py-0.5 rounded border font-mono cursor-pointer text-center whitespace-pre ${linked.has(n) ? 'bg-purple-500/25 border-purple-500' : 'bg-[#0f0f17] border-[#1a1a24] hover:border-[#3a3a4a]'}`}
+                  className={`shrink-0 py-0.5 rounded-md border font-mono cursor-pointer text-center whitespace-pre ${linked.has(n) ? 'bg-raised border-coral [&_.text-dim]:text-soft' : 'border-line hover:bg-raised/60'}`}
                   style={{ width: chipWidth(tokens[n]), maxWidth: width - GUTTER - SCROLLBAR }}
                 >
                   <div className={`px-1 text-xs truncate ${tokenColor(tokens[n].type)}`}>{tokenText(tokens[n])}</div>
-                  <div className="text-[10px] leading-3 text-gray-400">{tokens[n].type}</div>
+                  <div className="text-[10px] leading-3 text-soft">{tokens[n].type}</div>
                 </div>
               ))}
             </div>
@@ -441,24 +442,24 @@ const CompilerView = ({ stages, editor, tab, onTabChange }: CompilerViewProps) =
   const problem = latest?.diagnostics[0];
 
   return (
-    <div className="h-full flex flex-col rounded-xl border border-[#1a1a24] bg-[#0a0a0f] overflow-hidden">
+    <div className="h-full flex flex-col rounded-2xl bg-deep overflow-hidden">
       <TabList
         label="Compiler stages" tabs={TABS} active={tab} controls="compiler-stage"
         onChange={next => {
           onTabChange(next);
           setPick(current => current && { ...current, item: null });
         }}
-        className="overflow-x-auto overflow-y-hidden [scrollbar-width:none] border-b border-[#1a1a24] bg-[#0f0f17] px-2"
-        tabClassName={active => `shrink-0 px-2 xl:px-3 py-2.5 text-xs font-medium border-b-2 ${active ? 'border-purple-500 text-gray-100' : 'border-transparent text-gray-400 hover:text-gray-200'}`}
+        className="overflow-x-auto overflow-y-hidden [scrollbar-width:none] border-b border-line p-2"
+        tabClassName="px-2 py-1 max-xl:text-xs xl:px-3"
       />
       {shown && isStale && (
-        <p role="status" className="px-3 py-1.5 text-xs text-amber-300 border-b border-[#1a1a24]">
+        <p role="status" className="px-3 py-1.5 text-xs text-amber border-b border-line">
           From the last version that compiled.
         </p>
       )}
       <div
         id="compiler-stage" role="tabpanel" aria-labelledby={`compiler-stage-${tab}`}
-        className={`flex-1 min-h-0 ${shown && isStale ? 'opacity-60' : ''}`}
+        className={`flex-1 min-h-0 ${shown && isStale ? 'opacity-75 [&_.text-dim]:text-soft' : ''}`}
       >
         {shown && tab === 'tokens' && <TokenPane tokens={shown.tokens} {...pane} />}
         {shown && tab === 'ast' && <AstPane ast={shown.ast!} {...pane} />}
@@ -470,9 +471,9 @@ const CompilerView = ({ stages, editor, tab, onTabChange }: CompilerViewProps) =
         )}
         {shown && tab === 'wasm' && <WasmPane source={shown.source} ast={shown.ast!} {...pane} />}
         {!shown && problem && (
-          <p className="p-4 text-sm text-gray-400">
+          <p className="p-4 text-sm text-soft">
             Nothing to show until the program compiles.
-            <span className="block mt-1 text-red-400">Line {problem.line}: {problem.message}</span>
+            <span className="block mt-1 text-coral">Line {problem.line}: {problem.message}</span>
           </p>
         )}
       </div>
