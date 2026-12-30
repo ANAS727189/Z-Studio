@@ -6,7 +6,8 @@ import { Analytics } from "@vercel/analytics/react"
 
 createRoot(document.getElementById('root')!).render(
     <BrowserRouter>
-    <Analytics />
+    {/* The part after # can hold shared code, which must not leave the browser. */}
+    <Analytics beforeSend={event => ({ ...event, url: event.url.split('#')[0] })} />
         <App />
     </BrowserRouter>
 )
