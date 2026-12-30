@@ -2,7 +2,7 @@
 
 [![Release Version](https://img.shields.io/badge/v-1.0.0-blue.svg)](https://github.com/ANAS727189/Z-Studio/releases)
 
-**Z Studio** is a full-stack development ecosystem for the **Z--** programming language designed to deliver a seamless authoring, compilation, and execution experience. Whether you're writing language tutorials, building algorithms, or exploring new language features, Z Studio brings compiler theory and modern web-IDE convenience together in one unified platform.
+**Z Studio** is a full-stack development ecosystem for the **Z--** programming language with an online editor and a compiler written from scratch. It is a student project for learning how languages and compilers work, not for production.
 
 ---
 
@@ -19,7 +19,7 @@
 ## Key Features
 
 **Custom Language: Z--**
-* Minimal and expressive syntax with `start`/`end` blocks, `let` declarations, and first-class functions (`fun`).
+* Minimal and expressive syntax with `start`/`end` blocks, `let` declarations, and functions (`fun`).
 * Built-in control structures (`if`/`else`, `else if`, `while`, `for`, `break`, `continue`).
 * Static typing with type inference for numbers, booleans, strings and arrays.
 * Rich literals: decimal, hexadecimal (`0x`), binary (`0b`), octal (`0o`).

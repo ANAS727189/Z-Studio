@@ -78,8 +78,11 @@ Operators (201-213):
   EQEQ(==), NOTEQ(!=), LT(<), GT(>), LTEQ(<=), GTEQ(>=)
   PLUSPLUS(++), MINUSMINUS(--)
 
-Logical & Bitwise (214-219):
-  AND(&&), OR(||), BITAND(&), BITOR(|), BITXOR(^), MOD(%)
+Logical & Bitwise (214-220):
+  AND(&&), OR(||), MOD(%), BITAND(&), BITOR(|), BITXOR(^), NOT(!)
+
+Compound assignment (221-225):
+  PLUSEQ(+=), MINUSEQ(-=), ASTERISKEQ(*=), SLASHEQ(/=), MODEQ(%=)
 
 Delimiters (301-307):
   LBRACE({), RBRACE(}), LPAREN((), RPAREN()))
@@ -122,7 +125,7 @@ Each grammar construct has a function:
 - `comparison()` - handles ==, !=, <, >, etc.
 - `additive()` - handles + and -
 - `term()` - handles *, /, %
-- `unary()` - handles ++, --, +x, -x
+- `unary()` - handles ++x, --x, +x, -x, !x
 - `primary()` - handles numbers, strings, identifiers, parentheses
 
 **Grammar rules (simplified):**
@@ -133,22 +136,23 @@ statement    → let_stmt | assign_stmt | array_assign | print | input |
                if_stmt | while_stmt | for_stmt | break | continue | fun_def | return | expr_stmt
 
 let_stmt     → "let" IDENT [ "=" expression ]
-assign_stmt  → IDENT "=" expression
-array_assign → IDENT "[" expression "]" "=" expression
+assign_stmt  → IDENT assign_op expression
+array_assign → IDENT "[" expression "]" assign_op expression
+assign_op    → "=" | "+=" | "-=" | "*=" | "/=" | "%="
 
-print        → "print" (STRING | expression)
+print        → "print" expression
 input        → "input" "(" IDENT ")"
 
 if_stmt      → "if" expression "{" statement* "}" 
                ["else" ("{" statement* "}" | if_stmt)]
 
 while_stmt   → "while" expression "{" statement* "}"
-for_stmt     → "for" (let_stmt | assign) "," expression "," increment "{" statement* "}"
-increment    → IDENT ("=" expression | "++" | "--")
+for_stmt     → "for" ["let"] IDENT "=" expression "," expression "," increment "{" statement* "}"
+increment    → IDENT (assign_op expression | "++" | "--")
 
 break        → "break"
 continue     → "continue"
-fun_def      → "fun" IDENT "{" "arg" "=" "(" [IDENT (, IDENT)*] ")" statement* "}"
+fun_def      → "fun" IDENT "{" ["arg" "=" "(" [IDENT (, IDENT)*] ")"] statement* "}"
 return       → "return" [expression]
 
 expression   → logical_or
@@ -160,7 +164,8 @@ bitwise_and  → comparison ( "&" comparison )*
 comparison   → additive ( ("=="|"!="|"<"|">"|"<="|">=") additive )*
 additive     → term ( ("+"|"-") term )*
 term         → unary ( ("*"|"/"|"%") unary )*
-unary        → ("++"|"--"|"-"|"+") unary | primary
+unary        → ("++"|"--"|"-"|"+"|"!") unary | postfix
+postfix      → primary ("++" | "--")*
 primary      → NUMBER | STRING | BOOLEAN | IDENT | 
                IDENT "(" [expression (, expression)*] ")" |
                IDENT "[" expression "]" |
