@@ -246,7 +246,7 @@ const Features = () => {
         "Complete Lexer and Parser implementation",
         "Abstract Syntax Tree (AST) generation",
         "C Code Generation backend",
-        "LLVM IR Generation support"
+        "LLVM IR and WebAssembly generation"
       ],
       color: "from-purple-500 to-indigo-600"
     },
@@ -258,7 +258,7 @@ const Features = () => {
         "No authentication required",
         "Real-time code compilation",
         "Beautiful syntax highlighting",
-        "Instant code execution"
+        "Z-- programs run in your browser"
       ],
       color: "from-orange-500 to-red-600"
     },
@@ -268,7 +268,7 @@ const Features = () => {
       description: "Advanced backend process that generates Low-Level Virtual Machine Intermediate Representation, the same format Clang and Rust compile to.",
       highlights: [
         "LLVM IR code generation",
-        "Runs with the LLVM interpreter",
+        "Also runs with LLVM's own lli",
         "Readable .ll output",
         "Same results as the C backend"
       ],

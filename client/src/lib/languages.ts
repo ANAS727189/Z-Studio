@@ -3,7 +3,7 @@ export type LanguageKey = 'cpp' | 'c' | 'zmm' | 'java' | 'python' | 'javascript'
 interface Language {
   extension: string;
   template: string;
-  judge0Id?: number; // Z-- runs on our own compiler instead
+  judge0Id?: number; // Z-- runs in the browser instead
 }
 
 export const LANGUAGES: Record<LanguageKey, Language> = {

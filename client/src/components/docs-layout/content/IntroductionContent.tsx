@@ -17,7 +17,7 @@ export const IntroductionContent = () => (
       <div className="bg-gray-900 p-6 rounded-lg border border-gray-800">
         <Layers className="w-8 h-8 text-purple-400 mb-4" />
         <h3 className="text-xl font-semibold text-white mb-2">Compiler (From Scratch)</h3>
-        <p className="text-gray-400">Includes Lexer → Parser → AST → C Code Generator → LLVM IR Generator.</p>
+        <p className="text-gray-400">Includes Lexer → Parser → AST → C, LLVM IR and WebAssembly generators.</p>
       </div>
       <div className="bg-gray-900 p-6 rounded-lg border border-gray-800">
         <Settings className="w-8 h-8 text-purple-400 mb-4" />

@@ -29,27 +29,30 @@
 
 
 **From-Scratch Compiler**
-1. Lexer ➔ 2. Parser ➔ 3. AST ➔ 4. Type Analysis ➔ 5. C and LLVM IR Generators
+1. Lexer ➔ 2. Parser ➔ 3. AST ➔ 4. Type Analysis ➔ 5. C, LLVM IR and WebAssembly Generators
 
 
 * Implements key compiler stages by hand for learning and extensibility.
 * Generates human-readable C code for portability and LLVM IR for optimizations.
+* Generates WebAssembly, which is what runs when you press Run.
 * Underlines type errors, undefined names and wrong argument counts in the editor as you type.
 
 
 **Modern Web-Based Editor**
 * Real-time syntax highlighting for Z-- and popular languages (C++, Java, Python, JavaScript, Go, Rust).
-* Integrated console with stdin/stdout capture and error reporting.
+* Runs Z-- in your browser, in a web worker. Your code is not sent to a server.
+* Shows output while the program runs, with a Stop button. Programs are stopped after 60 seconds, and output is cut at 1 MB.
+* `input()` reads from the Standard Input box, filled in before you press Run.
 * Auto-save in your browser, multiple files, and Ctrl+S to save by hand.
 * Share links that hold the code, language and input after the `#`, so nothing is stored on a server.
 * Example programs that open in a new tab. They live in `client/src/examples/`, listed in `examples.json`, with expected outputs in `Compiler/test/examples/`.
 
 
-**Server Backend**
+**Server Backend** (the editor needs it only for languages other than Z--)
 * Go-powered API routes:
-* `/api/zlang/compile` ➔ compiles Z-- via the custom backend.
+* `/api/zlang/compile` ➔ compiles and runs Z-- with LLVM, for other clients.
 * `/api/judge0/compile` ➔ proxies to Judge0 for multi-language compilation (C++, Java, Python, Go etc.).
-* Rate limiting, and time, memory and output limits on every Z-- program.
+* Rate limiting, and limits of 10 seconds, 512 MB of memory and 1 MB of output on every Z-- program it runs.
 
 
 **Multi-Language Support** via Judge0
@@ -77,8 +80,8 @@ Z-studio/
 ### Prerequisites
 
 * **Node.js** (>= 22.12)
-* **Go** (>= 1.22)
-* **LLVM**, for the `lli` command
+* **Go** (>= 1.22), for the server
+* **LLVM**, for the `lli` command. The compiler tests and `/api/zlang/compile` use it
 * **npm**
 
 ### Clone and Install
@@ -96,16 +99,16 @@ cd Z-Studio
 
 Create `client/.env` containing `VITE_API_BASE_URL=http://localhost:3000`, then:
 
-**1. Launch the server API**, which runs the compiler for you
-
-```bash
-cd server && go run ./src/main.go
-```
-
-**2. Launch the web IDE** in another terminal
+**1. Launch the web IDE**. This is all you need to run Z--
 
 ```bash
 cd client && npm run dev
+```
+
+**2. Launch the server API** in another terminal, to run the other languages
+
+```bash
+cd server && go run ./src/main.go
 ```
 
 Open `http://localhost:5173` to start coding in Z--!
