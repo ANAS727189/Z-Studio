@@ -48,6 +48,10 @@ func ValidateJudge0Payload(body map[string]any) (Judge0CompilePayload, string) {
 		}
 	}
 
+	if len(payload.SourceCode) > MaxSourceBytes || (payload.Stdin != nil && len(*payload.Stdin) > MaxSourceBytes) {
+		errorsList = append(errorsList, "Code and input must each be under 64 KB")
+	}
+
 	if len(errorsList) > 0 {
 		return Judge0CompilePayload{}, strings.Join(errorsList, ", ")
 	}

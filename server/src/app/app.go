@@ -46,8 +46,8 @@ func New(cfg config.Config, logger *log.Logger) http.Handler {
 	)
 
 	routes.RegisterBaseRoutes(mux)
-	routes.RegisterJudge0Routes(mux, judge0Controller, judge0Limiter)
-	routes.RegisterZLangRoutes(mux, zlangController, zlangLimiter)
+	routes.RegisterJudge0Routes(mux, judge0Controller, judge0Limiter, cfg.ClientIPHeader)
+	routes.RegisterZLangRoutes(mux, zlangController, zlangLimiter, cfg.ClientIPHeader)
 
 	return middlewares.Chain(
 		mux,

@@ -11,6 +11,7 @@ type FixedWindowLimiter struct {
 	max     int
 	mu      sync.Mutex
 	entries map[string]*windowEntry
+	sweepAt time.Time
 }
 
 type windowEntry struct {
@@ -37,6 +38,16 @@ func (l *FixedWindowLimiter) Allow(key string) bool {
 	now := time.Now()
 	l.mu.Lock()
 	defer l.mu.Unlock()
+
+	// Drop finished windows once per window, so the map cannot grow forever.
+	if now.After(l.sweepAt) {
+		for k, e := range l.entries {
+			if now.After(e.resetAt) {
+				delete(l.entries, k)
+			}
+		}
+		l.sweepAt = now.Add(l.window)
+	}
 
 	entry, exists := l.entries[key]
 	if !exists || now.After(entry.resetAt) {

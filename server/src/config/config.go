@@ -21,6 +21,7 @@ type Config struct {
 	RapidAPIURI     string
 	CompilerPath    string
 	CORSOrigin      string
+	ClientIPHeader  string
 }
 
 func LoadDotEnv(path string) error {
@@ -75,7 +76,17 @@ func Load() Config {
 		RapidAPIURI:     getenv("RAPID_API_URI", ""),
 		CompilerPath:    resolveCompilerPath(compilerPath),
 		CORSOrigin:      getenv("CORS_ORIGIN", "*"),
+		ClientIPHeader:  getenv("CLIENT_IP_HEADER", defaultClientIPHeader()),
 	}
+}
+
+// Only trust a client IP header that the proxy in front of us overwrites.
+// Render sits behind Cloudflare, which sets CF-Connecting-IP.
+func defaultClientIPHeader() string {
+	if os.Getenv("RENDER") == "true" {
+		return "CF-Connecting-IP"
+	}
+	return ""
 }
 
 func getenv(key, defaultValue string) string {

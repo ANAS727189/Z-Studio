@@ -78,10 +78,10 @@ func SecurityAndCORS(corsOrigin string) Middleware {
 	}
 }
 
-func RateLimit(limiter *services.FixedWindowLimiter, message string) Middleware {
+func RateLimit(limiter *services.FixedWindowLimiter, message, ipHeader string) Middleware {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			if limiter != nil && !limiter.Allow(clientIdentifier(r)) {
+			if limiter != nil && !limiter.Allow(clientIdentifier(r, ipHeader)) {
 				httpx.WriteJSON(w, http.StatusTooManyRequests, map[string]any{
 					"success": false,
 					"error":   message,
@@ -138,14 +138,11 @@ func applyCORS(header http.Header, corsOrigin string) {
 	header.Set("Access-Control-Allow-Headers", "Content-Type, Authorization")
 }
 
-func clientIdentifier(r *http.Request) string {
-	if forwardedFor := r.Header.Get("X-Forwarded-For"); forwardedFor != "" {
-		parts := strings.Split(forwardedFor, ",")
-		if len(parts) > 0 {
-			candidate := strings.TrimSpace(parts[0])
-			if candidate != "" {
-				return candidate
-			}
+// clientIdentifier never reads X-Forwarded-For: callers can set it to anything.
+func clientIdentifier(r *http.Request, ipHeader string) string {
+	if ipHeader != "" {
+		if ip := strings.TrimSpace(r.Header.Get(ipHeader)); ip != "" {
+			return ip
 		}
 	}
 
