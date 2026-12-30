@@ -9,19 +9,22 @@ class Lexer {
         this.line = 1;
         this.column = 0;
         this.errors = [];
+        this.errorLines = new Set();
         this.nextChar();
     }
 
     nextChar(){
+        // A newline belongs to the line it ends, so count it only once we move past it.
+        if (this.currPos >= 0 && this.source[this.currPos] === '\n') {
+            this.line++;
+            this.column = 0;
+        }
         this.currPos += 1;
         if(this.currPos >= (this.source).length) {
             this.currChar = '\0';
         }else {
             this.currChar = this.source[this.currPos];
-            if(this.currChar == '\n') {
-                this.line++;
-                this.column = 0;
-            }else this.column++;
+            this.column++;
         }
     }
 
@@ -32,11 +35,6 @@ class Lexer {
         return this.source[this.currPos + 1];
     }
 
-    abort() {
-        console.error(`Unexpected character: ${this.currChar}`);
-        this.currChar = '\0';
-    }
-
     skipWhitespace() {
         while (this.currChar === ' ' || this.currChar === '\r' || this.currChar === '\t') {
             this.nextChar();
@@ -44,6 +42,8 @@ class Lexer {
     }
 
     reportError(message, line, column, suggestion) {
+        if (this.errorLines.has(line)) return; // later errors on a line are usually fallout from the first
+        this.errorLines.add(line);
         const error = `Lexing error at line ${line}, column ${column}: ${message}${suggestion ? ` [Suggestion: ${suggestion}]` : ''}`;
         this.errors.push(error);
     }
@@ -70,6 +70,7 @@ class Lexer {
 
             if (!foundClosing) {
                 this.reportError('Unterminated comment', this.line, this.column, 'Close with */');
+                while (this.currChar !== '\0') this.nextChar();
                 return false;
             }
 
@@ -101,7 +102,7 @@ class Lexer {
         const start_line = this.line;
         const start_column = this.column;
         let token;
-         if (this.currChar === '\n') {
+         if (this.currChar === '\n' || this.currChar === ';') {
             token = new Token(this.currChar, TokenType.NEWLINE, start_line, start_column);
             this.nextChar();
             return token;
@@ -115,6 +116,9 @@ class Lexer {
         if (this.peek() === '+') {
             this.nextChar();
             token = new Token('++', TokenType.PLUSPLUS, start_line, start_column);
+        } else if (this.peek() === '=') {
+            this.nextChar();
+            token = new Token('+=', TokenType.PLUSEQ, start_line, start_column);
         } else {
             token = new Token(this.currChar, TokenType.PLUS, start_line, start_column);
         }
@@ -122,18 +126,27 @@ class Lexer {
         if (this.peek() === '-') {
             this.nextChar();
             token = new Token('--', TokenType.MINUSMINUS, start_line, start_column);
+        } else if (this.peek() === '=') {
+            this.nextChar();
+            token = new Token('-=', TokenType.MINUSEQ, start_line, start_column);
         } else {
             token = new Token(this.currChar, TokenType.MINUS, start_line, start_column);
         }
         } else if (this.currChar === '*') {
-            token = new Token(this.currChar, TokenType.ASTERISK, start_line, start_column);
+            if (this.peek() === '=') {
+                this.nextChar();
+                token = new Token('*=', TokenType.ASTERISKEQ, start_line, start_column);
+            } else {
+                token = new Token(this.currChar, TokenType.ASTERISK, start_line, start_column);
+            }
         } 
         else if (this.currChar === '/') {
-            if (this.peek() === '/' || this.peek() === '*') {
-                const skipped = this.skipComments();
-                if (skipped) return this.getToken();
+            if (this.peek() === '=') {
+                this.nextChar();
+                token = new Token('/=', TokenType.SLASHEQ, start_line, start_column);
+            } else {
+                token = new Token(this.currChar, TokenType.SLASH, start_line, start_column);
             }
-            token = new Token(this.currChar, TokenType.SLASH, start_line, start_column);
         } else if (this.currChar === '=') {
         if (this.peek() === '=') {
             this.nextChar();
@@ -146,10 +159,7 @@ class Lexer {
             this.nextChar();
             token = new Token('!=', TokenType.NOTEQ, start_line, start_column);
         } else {
-            this.reportError(`Expected !=, got !${this.peek()}`, start_line, start_column, "Did you mean '!='?");
-            token = new Token('Invalid operator', TokenType.ERROR, start_line, start_column);
-            this.nextChar();
-            return token;
+            token = new Token('!', TokenType.NOT, start_line, start_column);
         }
         } else if (this.currChar === '<') {
         if (this.peek() === '=') {
@@ -176,7 +186,12 @@ class Lexer {
             }
         }
         else if (this.currChar === '%') {
-            token = new Token('%', TokenType.MOD, start_line, start_column);
+            if (this.peek() === '=') {
+                this.nextChar();
+                token = new Token('%=', TokenType.MODEQ, start_line, start_column);
+            } else {
+                token = new Token('%', TokenType.MOD, start_line, start_column);
+            }
         }
         else if (this.currChar === '^') {
             token = new Token('^', TokenType.BITXOR, start_line, start_column);
@@ -270,9 +285,9 @@ class Lexer {
         this.nextChar();
         return token;
     }
-        else if (/[a-zA-Z]/.test(this.currChar)) {
+        else if (/[a-zA-Z_]/.test(this.currChar)) {
             const startPos = this.currPos;
-            while (/[a-zA-Z0-9]/.test(this.peek())) this.nextChar();
+            while (/[a-zA-Z0-9_]/.test(this.peek())) this.nextChar();
             this.nextChar(); 
 
             const tokText = this.source.slice(startPos, this.currPos);
@@ -287,7 +302,7 @@ class Lexer {
             return token;
         } 
         else {
-            this.reportError(`Unknown token: ${this.currChar}`, start_line, start_column, 'Check syntax');
+            this.reportError(`Unknown token: ${String.fromCodePoint(this.source.codePointAt(this.currPos))}`, start_line, start_column, 'Check syntax');
             token = new Token('Unknown token', TokenType.ERROR, start_line, start_column);
             this.nextChar();
             return token;

@@ -21,6 +21,7 @@ const TokenType = {
     FUN: 111,
     ARG: 112,
     RETURN: 113,
+    CONTINUE: 114,
     // Operators
     EQ: 201,
     PLUS: 202,
@@ -43,6 +44,14 @@ const TokenType = {
     BITAND: 217,     // &
     BITOR: 218,      // |
     BITXOR: 219,     // ^
+    NOT: 220,        // !
+
+    // Compound assignment
+    PLUSEQ: 221,
+    MINUSEQ: 222,
+    ASTERISKEQ: 223,
+    SLASHEQ: 224,
+    MODEQ: 225,
 
 
     // Delimiters
@@ -66,7 +75,7 @@ class Token{
     static checkIfKeyword(TokenText) {
         for (let token in TokenType) {
             const value = TokenType[token];
-            if (value >= 101 && value <= 113 && token.toLowerCase() === TokenText.toLowerCase()) {
+            if (value >= 101 && value <= 114 && token.toLowerCase() === TokenText.toLowerCase()) {
                 return value;
             }
         }

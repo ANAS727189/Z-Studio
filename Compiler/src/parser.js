@@ -1,5 +1,22 @@
 import { TokenType, Token } from "./token.js";
 import * as ast from "./ast.js";
+
+const COMPOUND_OPS = {
+  [TokenType.PLUSEQ]: TokenType.PLUS,
+  [TokenType.MINUSEQ]: TokenType.MINUS,
+  [TokenType.ASTERISKEQ]: TokenType.ASTERISK,
+  [TokenType.SLASHEQ]: TokenType.SLASH,
+  [TokenType.MODEQ]: TokenType.MOD,
+};
+
+// Remembers where a node came from. Hidden so printing or comparing trees stays clean.
+function locate(node, token) {
+  if (node && token && !node.loc) {
+    Object.defineProperty(node, "loc", { value: { line: token.line, column: token.column } });
+  }
+  return node;
+}
+
 class Parser {
   constructor(lexer) {
     this.currToken = null; // Current token
@@ -20,7 +37,22 @@ class Parser {
     const error = `Parsing error at line ${line}, column ${column}: ${message}${
       suggestion ? ` [Suggestion: ${suggestion}]` : ""
     }`;
+    const last = this.lastError;
+    if (last && last.line === line) {
+      // Same spot: the later message is the more specific one. Same line: fallout from the first.
+      if (last.column === column) this.errors[this.errors.length - 1] = error;
+      return;
+    }
+    this.lastError = { line, column };
     this.errors.push(error);
+  }
+
+  // The operator token behind "+=" and friends, or null when the current token is not one.
+  compoundOperator() {
+    const op = COMPOUND_OPS[this.currToken?.tokenKind];
+    if (op === undefined) return null;
+    const { tokenText, line, column } = this.currToken;
+    return new Token(tokenText[0], op, line, column);
   }
 
   // return true if the current token matches the given token kind
@@ -31,12 +63,6 @@ class Parser {
   //Return true if the next token matches the given token kind
   checkPeek(tokenKind) {
     return this.peekToken && tokenKind === this.peekToken.tokenKind;
-  }
-
-  abort(message) {
-    throw new Error(
-      `Parser Error: ${message} at line ${this.currToken.line}, column ${this.currToken.column}`
-    );
   }
 
   nl() {
@@ -82,6 +108,7 @@ class Parser {
         TokenType.WHILE,
         TokenType.FOR,
         TokenType.BREAK,
+        TokenType.CONTINUE,
         TokenType.FUN,
         TokenType.RETURN,
         TokenType.RBRACE,
@@ -92,6 +119,13 @@ class Parser {
     }
   }
   program() {
+    const tree = this.parseProgram();
+    // Bad characters make the parser errors around them meaningless, so report those alone.
+    if (this.lexer.errors.length > 0) this.errors = [...this.lexer.errors];
+    return tree;
+  }
+
+  parseProgram() {
     if (!this.match(TokenType.START)) {
       this.reportError(
         "Program must begin with start keyword.",
@@ -114,10 +148,18 @@ class Parser {
       return null;
     }
     this.nl();
+    if (!this.checkToken(TokenType.EOF)) {
+      this.reportError("Unexpected code after end", this.currToken, "Move it before end");
+    }
     return new ast.ProgramNode(statements);
   }
 
   statement() {
+    const token = this.currToken;
+    return locate(this.parseStatement(), token);
+  }
+
+  parseStatement() {
     if (this.checkToken(TokenType.ERROR)) {
       this.nextToken();
       return null;
@@ -136,64 +178,34 @@ class Parser {
       return new ast.AssignmentNode(name, expr);
     }
 
-    if (this.checkToken(TokenType.IDENT) && this.checkPeek(TokenType.LBRACKET)) {
-      const name = this.currToken.tokenText;
-      this.nextToken();
-      if (!this.match(TokenType.LBRACKET)) return null;
-      const index = this.expression();
-      if (!index) return null;
-      if (!this.match(TokenType.RBRACKET)) return null;
-      if (!this.match(TokenType.EQ)) return null;
-      const expr = this.expression();
-      if (!expr) return null;
-      return new ast.ArrayAssignmentNode(name, index, expr);
-    }
-
-    //   if (this.checkToken(TokenType.IDENT) && this.checkPeek(TokenType.LPAREN)) {
-    // const name = this.currToken.tokenText;
-    // this.nextToken(); // Consume IDENT
-    // if (!this.match(TokenType.LPAREN)) {
-    //     this.reportError('Expected ( after function name', this.currToken, 'Add ( for function call');
-    //     this.recover();
-    //     return null;
-    // }
-    // const args = [];
-    // if (!this.checkToken(TokenType.RPAREN)) {
-    //     do {
-    //         const arg = this.expression();
-    //         if (!arg) {
-    //             this.reportError('Expected argument expression', this.currToken, 'Provide a valid expression');
-    //             this.recover();
-    //             return null;
-    //         }
-    //         args.push(arg);
-    //     } while (this.checkToken(TokenType.COMMA) && this.nextToken());
-    // }
-    // if (!this.match(TokenType.RPAREN)) {
-    //     this.reportError('Expected ) after arguments', this.currToken, 'Close argument list with )');
-    //     this.recover();
-    //     return null;
-    // }
-    // if (!this.functions.has(name)) {
-    //     this.reportError(`Undefined function ${name}`, this.currToken, 'Define function with fun');
-    //     this.recover();
-    //     return null;
-    // }
-    // return new ast.CallNode(name, args);
-    //     }
-
     if (
       this.checkToken(TokenType.PLUSPLUS) ||
       this.checkToken(TokenType.MINUSMINUS) ||
       this.checkToken(TokenType.IDENT) ||
+      this.checkToken(TokenType.NOT) ||
+      this.checkToken(TokenType.MINUS) ||
       this.checkToken(TokenType.LPAREN) ||
       this.checkToken(TokenType.NUMBER) ||
       this.checkToken(TokenType.STRING) ||
       this.checkToken(TokenType.BOOLEAN)
     ) {
-      const expr = this.expression();
-      if (!expr) return null;
-      return new ast.ExpressionStatementNode(expr);
+      const target = this.expression();
+      if (!target) return null;
+      const op = this.compoundOperator();
+      const isElement = target instanceof ast.ArrayAccessNode;
+      if (op || (isElement && this.checkToken(TokenType.EQ))) {
+        if (!isElement && !(target instanceof ast.VarNode)) {
+          this.reportError(`${op.tokenText}= needs a variable on its left`, this.currToken, "Assign to a variable or array element");
+          this.recover();
+          return null;
+        }
+        this.nextToken();
+        const expr = this.expression();
+        if (!expr) return null;
+        if (isElement) return new ast.ArrayAssignmentNode(target.name, target.index, expr, op);
+        return new ast.AssignmentNode(target.name, new ast.BinOpNode(target, op, expr));
+      }
+      return new ast.ExpressionStatementNode(target);
     }
 
 
@@ -208,17 +220,11 @@ if (this.checkToken(TokenType.LET)) {
     if (!expr) return null;
     return new ast.LetNode(var_name, expr);
   } else {
-    return new ast.LetNode(var_name, new ast.NumberNode(0));
+    return new ast.LetNode(var_name, null);
   }
 }
     if (this.checkToken(TokenType.PRINT)) {
       this.nextToken();
-
-      if (this.checkToken(TokenType.STRING)) {
-        const strNode = new ast.StringNode(this.currToken.tokenText);
-        this.nextToken();
-        return new ast.PrintNode(strNode, true);
-      }
 
       const expr = this.expression();
       if (!expr) return null;
@@ -281,6 +287,7 @@ if (this.checkToken(TokenType.LET)) {
       }
       this.match(TokenType.RBRACE);
       let else_block = null;
+      this.nl(); // else may start on its own line
       if (this.checkToken(TokenType.ELSE)) {
         this.nextToken();
         if (this.checkToken(TokenType.IF)) {
@@ -370,6 +377,12 @@ if (this.checkToken(TokenType.FOR)) {
       const opToken = this.currToken;
       this.nextToken();
       increment = new ast.PostfixOpNode(opToken, new ast.VarNode(varName));
+    } else if (this.compoundOperator()) {
+      const op = this.compoundOperator();
+      this.nextToken();
+      const expr = this.expression();
+      if (!expr) return null;
+      increment = new ast.AssignmentNode(varName, new ast.BinOpNode(new ast.VarNode(varName), op, expr));
     } else {
       this.reportError("Expected assignment or increment/decrement in for loop", this.currToken);
       return null;
@@ -398,6 +411,10 @@ if (this.checkToken(TokenType.FOR)) {
       this.nextToken();
       return new ast.BreakNode();
     }
+    if (this.checkToken(TokenType.CONTINUE)) {
+      this.nextToken();
+      return new ast.ContinueNode();
+    }
     if (this.checkToken(TokenType.FUN)) {
       this.nextToken();
       const name = this.currToken ? this.currToken.tokenText : "";
@@ -421,64 +438,58 @@ if (this.checkToken(TokenType.FOR)) {
         return null;
       }
       this.nl();
-      if (!this.match(TokenType.ARG)) {
-        this.reportError(
-          "Expected arg keyword in function",
-          this.currToken,
-          "Add arg = (params)"
-        );
-        this.recover();
-        return null;
-      }
-      if (!this.match(TokenType.EQ)) {
-        this.reportError(
-          "Expected = after arg",
-          this.currToken,
-          "Add = before (params)"
-        );
-        this.recover();
-        return null;
-      }
-      if (!this.match(TokenType.LPAREN)) {
-        this.reportError(
-          "Expected ( for parameters",
-          this.currToken,
-          "Add ( before parameter list"
-        );
-        this.recover();
-        return null;
-      }
       const params = [];
-      if (!this.checkToken(TokenType.RPAREN)) {
-        do {
-          if (!this.checkToken(TokenType.IDENT)) {
-            this.reportError(
-              "Expected parameter name",
-              this.currToken,
-              "Use a valid identifier"
-            );
-            this.recover();
-            return null;
-          }
-          const param = this.currToken.tokenText;
-          this.symbols.add(param);
-          params.push(param);
-          this.nextToken();
-          if (this.checkToken(TokenType.COMMA)) {
+      if (this.checkToken(TokenType.ARG)) {
+        this.nextToken();
+        if (!this.match(TokenType.EQ)) {
+          this.reportError(
+            "Expected = after arg",
+            this.currToken,
+            "Add = before (params)"
+          );
+          this.recover();
+          return null;
+        }
+        if (!this.match(TokenType.LPAREN)) {
+          this.reportError(
+            "Expected ( for parameters",
+            this.currToken,
+            "Add ( before parameter list"
+          );
+          this.recover();
+          return null;
+        }
+        if (!this.checkToken(TokenType.RPAREN)) {
+          do {
+            if (!this.checkToken(TokenType.IDENT)) {
+              this.reportError(
+                "Expected parameter name",
+                this.currToken,
+                "Use a valid identifier"
+              );
+              this.recover();
+              return null;
+            }
+            const param = this.currToken.tokenText;
+            this.symbols.add(param);
+            params.push(param);
             this.nextToken();
-          } else {
-            break;
-          }
-        } while (true);
-      }
-      if (!this.match(TokenType.RPAREN)) {
-        this.reportError(
-          "Expected ) after parameters",
-          this.currToken,
-          "Close parameter list with )"
-        );
-        this.recover();
-        return null;
+            if (this.checkToken(TokenType.COMMA)) {
+              this.nextToken();
+            } else {
+              break;
+            }
+          } while (true);
+        }
+        if (!this.match(TokenType.RPAREN)) {
+          this.reportError(
+            "Expected ) after parameters",
+            this.currToken,
+            "Close parameter list with )"
+          );
+          this.recover();
+          return null;
+        }
       }
       this.nl();
       const body = [];
@@ -488,7 +499,6 @@ if (this.checkToken(TokenType.FOR)) {
       ) {
         const stmt = this.statement();
         if (stmt) body.push(stmt);
-        else this.recover();
         this.nl();
       }
       if (!this.match(TokenType.RBRACE)) {
@@ -516,23 +526,6 @@ if (this.checkToken(TokenType.FOR)) {
     return null;
   }
 
-  assignment() {
-    if (!this.checkToken(TokenType.IDENT)) return null;
-    const varName = this.currToken.tokenText;
-    this.nextToken();
-
-    if (
-      this.checkToken(TokenType.PLUSPLUS) ||
-      this.checkToken(TokenType.MINUSMINUS)
-    ) {
-      const opToken = this.currToken;
-      this.nextToken();
-      return new ast.PostfixOpNode(opToken, new ast.VarNode(varName));
-    }
-    if (!this.match(TokenType.EQ)) return null;
-    const rhs = this.expression();
-    return rhs ? new ast.LetNode(varName, rhs) : null;
-  }
   return_statement() {
     if (!this.match(TokenType.RETURN)) return null;
     if (
@@ -688,19 +681,28 @@ if (this.checkToken(TokenType.FOR)) {
       const opToken = this.currToken;
       this.nextToken(); // consume ++ or --
       const inner = this.unary(); // allow chaining: ++(++x)
-      return new ast.PrefixOpNode(opToken, inner);
+      return inner ? new ast.PrefixOpNode(opToken, inner) : null;
     }
-    // next: unary + and -
-    if (this.checkToken(TokenType.PLUS) || this.checkToken(TokenType.MINUS)) {
+    // next: unary + - and !
+    if (
+      this.checkToken(TokenType.PLUS) ||
+      this.checkToken(TokenType.MINUS) ||
+      this.checkToken(TokenType.NOT)
+    ) {
       const opToken = this.currToken;
       this.nextToken();
-      const prim = this.primary();
-      return new ast.UnaryOpNode(opToken, prim);
+      const operand = this.unary();
+      return operand ? new ast.UnaryOpNode(opToken, operand) : null;
     }
     // fallback to numbers/idents/paren
     return this.primary();
   }
   primary() {
+    const token = this.currToken;
+    return locate(this.parsePrimary(), token);
+  }
+  parsePrimary() {
+    const start = this.currToken;
     let node = null;
     if (this.checkToken(TokenType.ERROR)) {
       this.nextToken();
@@ -821,6 +823,7 @@ if (this.checkToken(TokenType.FOR)) {
       this.nextToken();
       return null;
     }
+    locate(node, start);
     // Postfix operators
     while (
       this.checkToken(TokenType.PLUSPLUS) ||

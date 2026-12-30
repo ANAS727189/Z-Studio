@@ -1,508 +1,347 @@
 import { TokenType } from './token.js';
-import {
-  ProgramNode, LetNode, ArrayLiteralNode, ArrayAccessNode, ArrayAssignmentNode,
-  PrintNode, InputNode, IfNode, WhileNode, ForNode, BreakNode,
-  FunctionNode, CallNode, ReturnNode, BinOpNode, UnaryOpNode, NumberNode, StringNode,
-  BooleanNode, VarNode, PrefixOpNode, PostfixOpNode, ExpressionStatementNode, AssignmentNode
-} from './ast.js';
+import { ArrayLiteralNode, AssignmentNode, FunctionNode } from './ast.js';
+import { analyzeOrThrow } from './analyzer.js';
+
+const C_TYPE = { double: 'double', string: 'const char *' };
+const ZERO = { double: '0.0', string: '""' };
+
+const OPERATORS = {
+  [TokenType.PLUS]: '+', [TokenType.MINUS]: '-', [TokenType.ASTERISK]: '*', [TokenType.SLASH]: '/',
+  [TokenType.EQEQ]: '==', [TokenType.NOTEQ]: '!=', [TokenType.LT]: '<', [TokenType.GT]: '>',
+  [TokenType.LTEQ]: '<=', [TokenType.GTEQ]: '>=', [TokenType.AND]: '&&', [TokenType.OR]: '||',
+  [TokenType.BITAND]: '&', [TokenType.BITOR]: '|', [TokenType.BITXOR]: '^'
+};
+
+// Mirrors the runtime in llvm.js, so both outputs behave the same.
+const RUNTIME = `#include <math.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+/* ---- Z-- runtime ---- */
+static const char *zmm_number_format(double x) {
+    if (isnan(x)) return "nan";
+    if (x > -1e15 && x < 1e15 && (double)(long long)x == x) return "%.0f";
+    return "%.10g";
+}
+
+static inline void zmm_print_number(double x) {
+    printf(zmm_number_format(x), x + 0.0);
+    putchar('\\n');
+}
+
+static inline void zmm_print_string(const char *s) {
+    printf("%s\\n", s);
+}
+
+static void *zmm_alloc(size_t size) {
+    void *ptr = malloc(size);
+    if (!ptr) {
+        fprintf(stderr, "Runtime error: out of memory\\n");
+        exit(1);
+    }
+    return ptr;
+}
+
+static inline const char *zmm_number_to_string(double x) {
+    char *buf = zmm_alloc(32);
+    snprintf(buf, 32, zmm_number_format(x), x + 0.0);
+    return buf;
+}
+
+static inline const char *zmm_concat(const char *a, const char *b) {
+    size_t length = strlen(a);
+    char *buf = zmm_alloc(length + strlen(b) + 1);
+    strcpy(buf, a);
+    strcpy(buf + length, b);
+    return buf;
+}
+
+static inline long long zmm_int(double x) {
+    if (isnan(x)) return 0;
+    if (x >= 9223372036854775807.0) return 9223372036854775807LL;
+    if (x <= -9223372036854775808.0) return -9223372036854775807LL - 1;
+    return (long long)x;
+}
+
+static inline int zmm_index(double index, int size, int line, const char *name) {
+    if (index > -1.0 && index < size) return (int)index;
+    fprintf(stderr, "Runtime error at line %d: index %.10g is out of bounds for %s (size %d)\\n",
+            line, index, name, size);
+    exit(1);
+}
+
+static void zmm_check_input(int read, int line, const char *name) {
+    if (read == 1) return;
+    fprintf(stderr, "Runtime error at line %d: input(%s) %s\\n", line, name,
+            read == 0 ? "expected a number" : "has no input left to read");
+    exit(1);
+}
+
+static inline double zmm_read_number(int line, const char *name) {
+    double value = 0.0;
+    zmm_check_input(scanf("%lf", &value), line, name);
+    return value;
+}
+
+static inline const char *zmm_read_string(int line, const char *name) {
+    char *buf = zmm_alloc(1024);
+    zmm_check_input(scanf(" %1023[^\\n]", buf), line, name);
+    return buf;
+}
+/* ---- end of runtime ---- */`;
+
+const quote = value => `"${value.replace(/\\/g, '\\\\').replace(/"/g, '\\"')}"`;
 
 class CodeGenerator {
-    constructor() {
-        this.code = [];
-        this.header = ['#include <stdio.h>', '#include <stdbool.h>'];
-        this.symbols = new Set();
-        this.functions = new Set();
-        this.indentLevel = 0;
-        this.functionDefinitions = [];
-        this.globalVariables = new Set();
-        this.localVariables = new Map();
-        this.globalVariableTypes = new Map();
-        this.localVariableTypes = new Map();
-        this.inFunction = false;
-        this.currentFunction = 'global';
+  constructor(analysis = null) {
+    this.analysis = analysis;
+    this.header = [RUNTIME];
+    this.code = [];
+    this.indent = 0;
+    this.fn = null;
+    this.line = 1;
+  }
+
+  visit(node) {
+    const method = this[`visit_${node?.constructor?.name}`];
+    if (!method) throw new Error(`No C visitor for ${node?.constructor?.name || 'unknown node'}`);
+    const previous = this.line;
+    if (node.loc) this.line = node.loc.line;
+    const result = method.call(this, node);
+    this.line = previous;
+    return result;
+  }
+
+  emit(line) {
+    this.code.push('    '.repeat(this.indent) + line);
+  }
+
+  block(statements) {
+    this.indent++;
+    statements.forEach(s => this.visit(s));
+    this.indent--;
+  }
+
+  // --- Program structure -----------------------------------------------------
+
+  visit_ProgramNode(node) {
+    this.analysis ||= analyzeOrThrow(node);
+    const functions = [...this.analysis.functions.values()];
+
+    for (const { name, type } of this.analysis.globals.values()) this.emit(this.declaration(name, type));
+    for (const fn of functions) this.emit(`${this.signature(fn)};`);
+    this.emit('');
+
+    for (const fn of functions) {
+      this.fn = fn;
+      this.emit(`${this.signature(fn)} {`);
+      this.indent++;
+      for (const { name, type } of fn.locals.values()) {
+        if (!fn.params.some(p => p.name === name)) this.emit(this.declaration(name, type));
+      }
+      this.indent--;
+      this.block(fn.node.body);
+      this.indent++;
+      this.emit(`return ${ZERO[fn.returnType.kind]};`);
+      this.indent--;
+      this.emit('}');
+      this.emit('');
     }
 
-    addCode(line) {
-        const indent = '    '.repeat(this.indentLevel);
-        this.code.push(indent + line);
-    }
+    this.fn = null;
+    this.emit('int main(void) {');
+    this.block(node.statements.filter(s => !(s instanceof FunctionNode)));
+    this.emit('    return 0;');
+    this.emit('}');
+  }
 
-    addFunctionCode(line) {
-        const indent = '    '.repeat(this.indentLevel);
-        this.functionDefinitions.push(indent + line);
-    }
+  signature(fn) {
+    const params = fn.params.map(p => `${C_TYPE[p.type.kind]} var_${p.name}`).join(', ');
+    return `${C_TYPE[fn.returnType.kind]} fn_${fn.name}(${params || 'void'})`;
+  }
 
-    visit_ProgramNode(node) {
-        this.currentFunction = 'global';
-        
-        // Separate functions and main statements
-        const functionNodes = node.statements.filter(stmt => stmt instanceof FunctionNode);
-        const mainStatements = node.statements.filter(stmt => !(stmt instanceof FunctionNode));
-        
-        // First pass: collect all variables
-        for (const stmt of mainStatements) {
-            this._collectVariables(stmt, 'global');
-        }
-        
-        for (const funcNode of functionNodes) {
-            this._collectVariables(funcNode, funcNode.name);
-        }
-        
-        // Second pass: Generate function definitions
-        for (const funcNode of functionNodes) {
-            this.currentFunction = funcNode.name;
-            this.visit(funcNode);
-        }
-        
-        this.buildHeader();
-        
-        // Third pass: Generate main function
-        this.currentFunction = 'global';
-        this.code.push('int main(void) {');
-        this.indentLevel++;
-        this.inFunction = false;
-        
-        for (const stmt of mainStatements) {
-            this.visit(stmt);
-        }
-        
-        this.addCode('return 0;');
-        this.indentLevel--;
-        this.code.push('}');
-    }
+  declaration(name, type) {
+    if (type.kind !== 'array') return `${C_TYPE[type.kind]} var_${name} = ${ZERO[type.kind]};`;
+    const size = Math.max(type.size, 1); // C has no empty arrays
+    const values = type.elem.kind === 'string' ? Array(size).fill('""').join(', ') : '0.0';
+    return `${C_TYPE[type.elem.kind]} var_${name}[${size}] = { ${values} };`;
+  }
 
-    buildHeader() {
-        const headerParts = [...this.header];
-        
-        if (this.globalVariables.size > 0) {
-            headerParts.push('');
-            headerParts.push('// Global variable declarations');
-            for (const varName of this.globalVariables) {
-                headerParts.push(this.declarationFor(varName, this.globalVariableTypes.get(varName)));
-            }
-        }
-        
-        if (this.functionDefinitions.length > 0) {
-            headerParts.push('');
-            headerParts.push('// Function definitions');
-            headerParts.push(...this.functionDefinitions);
-        }
-        
-        this.header = headerParts;
-    }
+  // --- Statements ------------------------------------------------------------
 
-    _collectVariables(node, scope) {
-        if (!node) return;
-        
-        if (node instanceof LetNode) {
-            this._rememberVariable(node.name, scope, this.inferType(node.expr));
-            this._collectVariables(node.expr, scope);
-        } else if (node instanceof InputNode) {
-            this._rememberVariable(node.name, scope, { kind: 'double' });
-        } else if (node instanceof AssignmentNode) {
-            this._rememberVariable(node.name, scope, this.inferType(node.expr));
-            this._collectVariables(node.expr, scope);
-        } else if (node instanceof ArrayAssignmentNode) {
-            this._collectVariables(node.index, scope);
-            this._collectVariables(node.expr, scope);
-        } else if (node instanceof FunctionNode) {
-            const funcScope = node.name;
-            this.functions.add(funcScope);
-            this.localVariables.set(funcScope, new Set(node.params));
-            this.localVariableTypes.set(funcScope, new Map(node.params.map(param => [param, { kind: 'double' }])));
-            for (const stmt of node.body) {
-                this._collectVariables(stmt, funcScope);
-            }
-        } else if (node instanceof IfNode) {
-            this._collectVariables(node.condition, scope);
-            for (const stmt of node.then_block) this._collectVariables(stmt, scope);
-            if (node.else_block) for (const stmt of node.else_block) this._collectVariables(stmt, scope);
-        } else if (node instanceof WhileNode) {
-            this._collectVariables(node.condition, scope);
-            for (const stmt of node.body) this._collectVariables(stmt, scope);
-        } else if (node instanceof ForNode) {
-            this._collectVariables(node.init, scope);
-            this._collectVariables(node.condition, scope);
-            this._collectVariables(node.increment, scope);
-            for (const stmt of node.body) this._collectVariables(stmt, scope);
-        } else if (node instanceof ExpressionStatementNode) {
-            this._collectVariables(node.expr, scope);
-        } else if (node instanceof CallNode) {
-            for (const arg of node.args) {
-                this._collectVariables(arg, scope);
-            }
-        } else if (node instanceof BinOpNode) {
-            this._collectVariables(node.left, scope);
-            this._collectVariables(node.right, scope);
-        } else if (node instanceof ArrayLiteralNode) {
-            for (const element of node.elements) this._collectVariables(element, scope);
-        } else if (node instanceof ArrayAccessNode) {
-            this._collectVariables(node.index, scope);
-        } else if (node instanceof UnaryOpNode || node instanceof PrefixOpNode || node instanceof PostfixOpNode) {
-            this._collectVariables(node.expr, scope);
-        } else if (node instanceof ReturnNode) {
-            this._collectVariables(node.expr, scope);
-        } else if (node instanceof PrintNode) {
-            if (!node.is_string) {
-                this._collectVariables(node.expr, scope);
-            }
-        }
+  visit_LetNode(node) {
+    if (node.expr) {
+      this.assign(node);
+      return;
     }
+    const { type } = this.analysis.lookup(node.name, this.fn);
+    this.emit(`var_${node.name} = ${ZERO[type.kind]};`);
+  }
 
-    visit_LetNode(node) {
-        if (node.expr instanceof ArrayLiteralNode) {
-            node.expr.elements.forEach((element, index) => {
-                const code = `${node.name}[${index}] = ${this.visit(element)};`;
-                if (this.inFunction) this.addFunctionCode(code);
-                else this.addCode(code);
-            });
-            return;
-        }
-        const exprCode = this.visit(node.expr);
-        const code = `${node.name} = ${exprCode};`;
-        if (this.inFunction) this.addFunctionCode(code);
-        else this.addCode(code);
-    }
+  visit_AssignmentNode(node) {
+    this.assign(node);
+  }
 
-    visit_AssignmentNode(node) {
-        const exprCode = this.visit(node.expr);
-        if (!exprCode) return; 
-        
-        const currentScope = this.currentFunction;
-        const localVars = this.localVariables.get(currentScope) || new Set();
-        
-        let varExists = false;
-        if (currentScope === 'global') {
-            varExists = this.globalVariables.has(node.name);
-        } else {
-            varExists = localVars.has(node.name) || this.globalVariables.has(node.name);
-        }
-        
-        if (!varExists) {
-            console.error(`Undefined variable: ${node.name}`);
-        }
-        
-        const code = `${node.name} = ${exprCode};`;
-        if (this.inFunction) {
-            this.addFunctionCode(code);
-        } else {
-            this.addCode(code);
-        }
+  assign(node) {
+    if (!(node.expr instanceof ArrayLiteralNode)) {
+      this.emit(`${this.assignment(node)};`);
+      return;
     }
+    // Go through a temporary, since elements may read the array being replaced.
+    const { elements } = node.expr;
+    if (elements.length === 0) return;
+    const { type } = this.analysis.lookup(node.name, this.fn);
+    this.emit('{');
+    this.emit(`    ${C_TYPE[type.elem.kind]} values[] = { ${elements.map(e => this.visit(e)).join(', ')} };`);
+    this.emit(`    memcpy(var_${node.name}, values, sizeof values);`);
+    this.emit('}');
+  }
 
-    visit_ArrayAssignmentNode(node) {
-        const indexCode = this.visit(node.index);
-        const exprCode = this.visit(node.expr);
-        const code = `${node.name}[(int)${indexCode}] = ${exprCode};`;
-        if (this.inFunction) this.addFunctionCode(code);
-        else this.addCode(code);
-    }
+  assignment(node) {
+    return `var_${node.name} = ${this.visit(node.expr)}`;
+  }
 
-    visit_VarNode(node) {
-        if (this.currentFunction === 'global') {
-            if (!this.globalVariables.has(node.name)) {
-                console.error(`Undefined variable: ${node.name}`);
-                return node.name;
-            }
-        } else {
-            const localVars = this.localVariables.get(this.currentFunction) || new Set();
-            if (!localVars.has(node.name) && !this.globalVariables.has(node.name)) {
-                console.error(`Undefined variable: ${node.name}`);
-                return node.name;
-            }
-        }
-        return node.name;
+  visit_ArrayAssignmentNode(node) {
+    const target = this.element(node);
+    const value = this.visit(node.expr);
+    if (!node.op) {
+      this.emit(`${target} = ${value};`);
+      return;
     }
+    const { elem } = this.analysis.lookup(node.name, this.fn).type;
+    this.emit('{');
+    this.emit(`    ${C_TYPE[elem.kind]} *slot = &${target};`);
+    this.emit(`    *slot = ${this.operate(node.op.tokenKind, ['*slot', elem], [value, this.analysis.types.get(node.expr)])};`);
+    this.emit('}');
+  }
 
-    // Rest of the methods remain the same...
-    visit_PrintNode(node) {
-        let code;
-        if (node.is_string) {
-            const escaped = node.expr.value.replace(/\\/g, '\\\\').replace(/"/g, '\\"');
-            code = `printf("${escaped}\\n");`;
-        } else {
-            const exprCode = this.visit(node.expr);
-            code = `printf("%.2f\\n", ${exprCode});`;
-        }
-        if (this.inFunction) this.addFunctionCode(code);
-        else this.addCode(code);
-    }
+  visit_PrintNode(node) {
+    const kind = this.analysis.types.get(node.expr).kind;
+    this.emit(`${kind === 'string' ? 'zmm_print_string' : 'zmm_print_number'}(${this.visit(node.expr)});`);
+  }
 
-    visit_ExpressionStatementNode(node) {
-        if (node.expr instanceof CallNode) {
-            const exprCode = this.visit(node.expr);
-            const code = `${exprCode};`;
-            if (this.inFunction) this.addFunctionCode(code);
-            else this.addCode(code);
-        } else if (!(node.expr instanceof VarNode)) {
-            const exprCode = this.visit(node.expr);
-            const code = `${exprCode};`;
-            if (this.inFunction) this.addFunctionCode(code);
-            else this.addCode(code);
-        }
-    }
+  visit_InputNode(node) {
+    const { type } = this.analysis.lookup(node.name, this.fn);
+    const reader = type.kind === 'string' ? 'zmm_read_string' : 'zmm_read_number';
+    this.emit(`var_${node.name} = ${reader}(${this.line}, "${node.name}");`);
+  }
 
-    visit_InputNode(node) {
-        this.addCode(`if (scanf("%lf", &${node.name}) != 1) {`);
-        this.indentLevel++;
-        this.addCode(`${node.name} = 0;`);
-        this.addCode('scanf("%*s");');
-        this.indentLevel--;
-        this.addCode('}');
-    }
+  visit_ExpressionStatementNode(node) {
+    this.emit(`(void)${this.visit(node.expr)};`);
+  }
 
-    visit_IfNode(node) {
-        const condCode = this.visit(node.condition);
-        const code = `if (${condCode}) {`;
-        if (this.inFunction) this.addFunctionCode(code);
-        else this.addCode(code);
-        this.indentLevel++;
-        for (const stmt of node.then_block) {
-            this.visit(stmt);
-        }
-        this.indentLevel--;
-        if (this.inFunction) this.addFunctionCode('}');
-        else this.addCode('}');
-        if (node.else_block) {
-            if (this.inFunction) this.addFunctionCode('else {');
-            else this.addCode('else {');
-            this.indentLevel++;
-            for (const stmt of node.else_block) {
-                this.visit(stmt);
-            }
-            this.indentLevel--;
-            if (this.inFunction) this.addFunctionCode('}');
-            else this.addCode('}');
-        }
+  visit_IfNode(node) {
+    this.emit(`if (${this.visit(node.condition)}) {`);
+    this.block(node.then_block);
+    if (node.else_block) {
+      this.emit('} else {');
+      this.block(node.else_block);
     }
+    this.emit('}');
+  }
 
-    visit_WhileNode(node) {
-        const condCode = this.visit(node.condition);
-        const code = `while (${condCode}) {`;
-        if (this.inFunction) this.addFunctionCode(code);
-        else this.addCode(code);
-        this.indentLevel++;
-        for (const stmt of node.body) {
-            this.visit(stmt);
-        }
-        this.indentLevel--;
-        if (this.inFunction) this.addFunctionCode('}');
-        else this.addCode('}');
-    }
+  visit_WhileNode(node) {
+    this.emit(`while (${this.visit(node.condition)}) {`);
+    this.block(node.body);
+    this.emit('}');
+  }
 
+  visit_ForNode(node) {
+    this.visit(node.init);
+    const step = node.increment instanceof AssignmentNode
+      ? this.assignment(node.increment)
+      : this.visit(node.increment);
+    this.emit(`for (; ${this.visit(node.condition)}; ${step}) {`);
+    this.block(node.body);
+    this.emit('}');
+  }
 
-visit_ForNode(node) {
-    // Generate init code separately
-    if (node.init instanceof LetNode) {
-        const exprCode = this.visit(node.init.expr);
-        const initCode = `${node.init.name} = ${exprCode}`;
-        const condCode = this.visit(node.condition);
-        const incrCode = this.visit(node.increment);
-        
-        if (this.inFunction) {
-            this.addFunctionCode(`for (${initCode}; ${condCode}; ${incrCode}) {`);
-        } else {
-            this.addCode(`for (${initCode}; ${condCode}; ${incrCode}) {`);
-        }
-    } else if (node.init instanceof AssignmentNode) {
-        const exprCode = this.visit(node.init.expr);
-        const initCode = `${node.init.name} = ${exprCode}`;
-        const condCode = this.visit(node.condition);
-        const incrCode = this.visit(node.increment);
-        
-        if (this.inFunction) {
-            this.addFunctionCode(`for (${initCode}; ${condCode}; ${incrCode}) {`);
-        } else {
-            this.addCode(`for (${initCode}; ${condCode}; ${incrCode}) {`);
-        }
-    }
-    
-    this.indentLevel++;
-    for (const stmt of node.body) {
-        this.visit(stmt);
-    }
-    this.indentLevel--;
-    
-    if (this.inFunction) {
-        this.addFunctionCode('}');
-    } else {
-        this.addCode('}');
-    }
-}
-    visit_BreakNode() {
-        this.addCode('break;');
-    }
+  visit_BreakNode() {
+    this.emit('break;');
+  }
 
-    visit_FunctionNode(node) {
-        const params = node.params.map(p => `double ${p}`).join(', ');
-        this.addFunctionCode(`double ${node.name}(${params}) {`);
-        this.indentLevel++;
-        
-        const localVars = this.localVariables.get(node.name);
-        for (const varName of localVars) {
-            if (!node.params.includes(varName)) {
-                const type = this.localVariableTypes.get(node.name)?.get(varName);
-                this.addFunctionCode(this.declarationFor(varName, type));
-            }
-        }
-        
-        this.inFunction = true;
-        for (const stmt of node.body) {
-            this.visit(stmt);
-        }
-        this.inFunction = false;
-        this.indentLevel--;
-        this.addFunctionCode('}');
-        this.addFunctionCode('');
-    }
+  visit_ContinueNode() {
+    this.emit('continue;');
+  }
 
-    visit_CallNode(node) {
-        const args = node.args.map(arg => this.visit(arg)).join(', ');
-        return `${node.name}(${args})`;
-    }
+  visit_ReturnNode(node) {
+    this.emit(`return ${node.expr ? this.visit(node.expr) : ZERO[this.fn.returnType.kind]};`);
+  }
 
-    visit_ReturnNode(node) {
-        const exprCode = this.visit(node.expr);
-        this.addFunctionCode(`return ${exprCode};`);
-    }
+  // --- Expressions: each returns C source -------------------------------------
 
-visit_BinOpNode(node) {
-    const stringValue = this.stringLiteralExpression(node);
-    if (stringValue !== null) {
-        return `"${stringValue.replace(/\\/g, '\\\\').replace(/"/g, '\\"')}"`;
-    }
-    const left = this.visit(node.left);
-    const right = this.visit(node.right);
-    const opMap = {
-        [TokenType.PLUS]: '+',
-        [TokenType.MINUS]: '-',
-        [TokenType.ASTERISK]: '*',
-        [TokenType.SLASH]: '/',
-        [TokenType.EQEQ]: '==',
-        [TokenType.NOTEQ]: '!=',
-        [TokenType.LT]: '<',
-        [TokenType.GT]: '>',
-        [TokenType.LTEQ]: '<=',
-        [TokenType.GTEQ]: '>=',
-        [TokenType.AND]: '&&',
-        [TokenType.OR]: '||',
-        [TokenType.BITAND]: '&',
-        [TokenType.BITOR]: '|',
-        [TokenType.BITXOR]: '^',
-        [TokenType.MOD]: '%' 
-    };
-    
-    const opText = opMap[node.op.tokenKind] || '';
-    
-    // Handle modulo operator specially - cast to int
-    if (node.op.tokenKind === TokenType.MOD) {
-        return `((int)${left} % (int)${right})`;
-    }
-    if ([TokenType.BITAND, TokenType.BITOR, TokenType.BITXOR].includes(node.op.tokenKind)) {
-        return `((int)${left} ${opText} (int)${right})`;
-    }
-    
-    return `(${left} ${opText} ${right})`;
-}
+  visit_NumberNode(node) {
+    // Always spell numbers as doubles, or C would do integer division.
+    const digits = String(node.value);
+    return /[.e]/.test(digits) ? digits : `${digits}.0`;
+  }
 
-    visit_UnaryOpNode(node) {
-        const expr = this.visit(node.expr);
-        return `${node.op.tokenKind === TokenType.MINUS ? '-' : '+'}${expr}`;
-    }
+  visit_BooleanNode(node) {
+    return node.value ? '1.0' : '0.0';
+  }
 
-    visit_PrefixOpNode(node) {
-        const expr = this.visit(node.expr);
-        const op = node.op.tokenKind === TokenType.PLUSPLUS ? '++' : '--';
-        return `${op}${expr}`;
-    }
+  visit_StringNode(node) {
+    return quote(node.value);
+  }
 
-    visit_PostfixOpNode(node) {
-        const expr = this.visit(node.expr);
-        const op = node.op.tokenKind === TokenType.PLUSPLUS ? '++' : '--';
-        return `${expr}${op}`;
-    }
+  visit_VarNode(node) {
+    return `var_${node.name}`;
+  }
 
-    visit_NumberNode(node) {
-        return node.value.toString();
-    }
+  visit_ArrayAccessNode(node) {
+    return this.element(node);
+  }
 
-    visit_StringNode(node) {
-        return `"${node.value.replace(/\\/g, '\\\\').replace(/"/g, '\\"')}"`;
-    }
+  element(node) {
+    const { type } = this.analysis.lookup(node.name, this.fn);
+    return `var_${node.name}[zmm_index(${this.visit(node.index)}, ${type.size}, ${this.line}, "${node.name}")]`;
+  }
 
-    visit_BooleanNode(node) {
-        return node.value ? '1.0' : '0.0';
-    }
+  visit_CallNode(node) {
+    return `fn_${node.name}(${node.args.map(arg => this.visit(arg)).join(', ')})`;
+  }
 
-    visit_ArrayLiteralNode(node) {
-        return `{ ${node.elements.map(element => this.visit(element)).join(', ')} }`;
-    }
+  visit_BinOpNode(node) {
+    const operand = child => [this.visit(child), this.analysis.types.get(child)];
+    return this.operate(node.op.tokenKind, operand(node.left), operand(node.right));
+  }
 
-    visit_ArrayAccessNode(node) {
-        return `${node.name}[(int)${this.visit(node.index)}]`;
+  operate(kind, [left, leftType], [right, rightType]) {
+    const op = OPERATORS[kind];
+    if (leftType.kind === 'string' || rightType.kind === 'string') {
+      if (kind !== TokenType.PLUS) return `(double)(strcmp(${left}, ${right}) ${op} 0)`;
+      const text = (value, type) => type.kind === 'string' ? value : `zmm_number_to_string(${value})`;
+      return `zmm_concat(${text(left, leftType)}, ${text(right, rightType)})`;
     }
+    if (kind === TokenType.MOD) return `fmod(${left}, ${right})`;
+    if ([TokenType.BITAND, TokenType.BITOR, TokenType.BITXOR].includes(kind)) {
+      return `(double)(zmm_int(${left}) ${op} zmm_int(${right}))`;
+    }
+    if ([TokenType.PLUS, TokenType.MINUS, TokenType.ASTERISK, TokenType.SLASH].includes(kind)) {
+      return `(${left} ${op} ${right})`;
+    }
+    return `(double)(${left} ${op} ${right})`;
+  }
 
-    _rememberVariable(name, scope, type = { kind: 'double' }) {
-        if (scope === 'global') {
-            this.globalVariables.add(name);
-            if (!this.globalVariableTypes.has(name) || this.globalVariableTypes.get(name).kind === 'double') {
-                this.globalVariableTypes.set(name, type);
-            }
-            return;
-        }
-        if (!this.localVariables.has(scope)) {
-            this.localVariables.set(scope, new Set());
-        }
-        if (!this.localVariableTypes.has(scope)) {
-            this.localVariableTypes.set(scope, new Map());
-        }
-        this.localVariables.get(scope).add(name);
-        if (!this.localVariableTypes.get(scope).has(name) || this.localVariableTypes.get(scope).get(name).kind === 'double') {
-            this.localVariableTypes.get(scope).set(name, type);
-        }
-    }
+  visit_UnaryOpNode(node) {
+    const value = this.visit(node.expr);
+    if (node.op.tokenKind === TokenType.MINUS) return `(0.0 - ${value})`;
+    if (node.op.tokenKind === TokenType.NOT) return `(double)(${value} == 0.0)`;
+    return value;
+  }
 
-    inferType(node) {
-        if (node instanceof ArrayLiteralNode) return { kind: 'array', size: Math.max(node.elements.length, 1) };
-        if (node instanceof StringNode) return { kind: 'string' };
-        if (node instanceof BinOpNode && node.op.tokenKind === TokenType.PLUS && this.stringLiteralExpression(node) !== null) {
-            return { kind: 'string' };
-        }
-        return { kind: 'double' };
-    }
+  visit_PrefixOpNode(node) {
+    return `(${node.op.tokenText}${this.visit(node.expr)})`;
+  }
 
-    declarationFor(name, type = { kind: 'double' }) {
-        if (type.kind === 'array') return `double ${name}[${type.size}];`;
-        if (type.kind === 'string') return `const char* ${name};`;
-        return `double ${name};`;
-    }
+  visit_PostfixOpNode(node) {
+    return `(${this.visit(node.expr)}${node.op.tokenText})`;
+  }
 
-    stringLiteralExpression(node) {
-        if (node instanceof StringNode) return node.value;
-        if (node instanceof BinOpNode && node.op.tokenKind === TokenType.PLUS) {
-            const left = this.stringLiteralExpression(node.left);
-            const right = this.stringLiteralExpression(node.right);
-            if (left !== null && right !== null) return left + right;
-        }
-        return null;
-    }
-
-    visit(node) {
-        if (!node) {
-            console.error('Warning: Attempting to visit null node');
-            return null;
-        }
-        
-        const method = `visit_${node.constructor.name}`;
-        if (this[method]) {
-            return this[method](node);
-        }
-        throw new Error(`No visit method for ${node.constructor.name}`);
-    }
-
-    generate() {
-        return [...this.header, '', ...this.code].join('\n');
-    }
+  generate() {
+    return [...this.header, '', ...this.code].join('\n');
+  }
 }
 
 export { CodeGenerator };
