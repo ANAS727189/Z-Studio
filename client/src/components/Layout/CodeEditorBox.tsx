@@ -155,10 +155,13 @@ const CodeEditorBox: React.FC<CodeEditorBoxProps> = ({
   const handleEditorDidMount: OnMount = (editor, monaco) => {
     setInstance({ editor, monaco });
     onEditorMount(editor);
-    editor.onDidChangeCursorPosition((e) => {
-      setCurrentLine(e.position.lineNumber);
-      setCurrentColumn(e.position.column);
-    });
+    const showPosition = () => {
+      const position = editor.getPosition();
+      setCurrentLine(position?.lineNumber ?? 1);
+      setCurrentColumn(position?.column ?? 1);
+    };
+    editor.onDidChangeCursorPosition(showPosition);
+    editor.onDidChangeModel(showPosition); // switching files moves the cursor without the event above
     editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyS, () => onSaveRef.current());
   };
 
