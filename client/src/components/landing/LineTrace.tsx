@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
-import { compile } from '@compiler/compile.js';
+import { compile, type SourceRange } from '@compiler/compile.js';
+import { compileToWat } from '@compiler/wasm-wat.js';
 import { astRows } from '../../lib/astRows';
 import { colorLine } from '../../lib/outputColors';
 import { highlight } from './highlight';
@@ -20,6 +21,9 @@ const canPick = (text: string) => !/^\s*(start|end|\})$/.test(text);
 // What the compiler made of one line. All of it comes from the real compiler.
 function trace(line: number) {
   const { tokens, ast, ir, irLines } = compile(PROGRAM);
+  const { wat, lines } = compileToWat(PROGRAM)!;
+  const made = (code: string, ranges: (SourceRange | null)[]) =>
+    code.split('\n').filter((_, i) => ranges[i]?.line === line && ranges[i]?.endLine === line);
   const rows = astRows(ast!, new Set());
   const first = rows.findIndex(({ node }) => node?.range?.line === line);
   let end = first + 1;
@@ -29,13 +33,22 @@ function trace(line: number) {
     tree: rows.slice(first, end)
       .filter(row => row.range?.line === line)
       .map(row => ({ ...row, depth: row.depth - rows[first].depth })),
-    ir: ir!.split('\n').filter((_, i) => irLines![i]?.line === line && irLines![i]?.endLine === line),
+    ir: made(ir!, irLines!),
+    wasm: made(wat, lines),
   };
 }
 
+const Code = ({ language, label, lines }: { language: 'ir' | 'wasm'; label: string; lines: string[] }) => (
+  <div className="trace-code" role="region" aria-label={label} tabIndex={0}>
+    {lines.map((text, i) => (
+      <div key={i}>{colorLine(language, text.trim()).map(([color, part], j) => <span key={j} className={color}>{part}</span>)}</div>
+    ))}
+  </div>
+);
+
 const LineTrace = () => {
   const [line, setLine] = useState(5);
-  const { tokens, tree, ir } = useMemo(() => trace(line), [line]);
+  const { tokens, tree, ir, wasm } = useMemo(() => trace(line), [line]);
 
   return (
     <div className="trace">
@@ -66,11 +79,11 @@ const LineTrace = () => {
         </li>
         <li>
           <h3>The generator writes LLVM IR</h3>
-          <div className="trace-code" role="region" aria-label="LLVM IR" tabIndex={0}>
-            {ir.map((text, i) => (
-              <div key={i}>{colorLine('ir', text.trim()).map(([color, part], j) => <span key={j} className={color}>{part}</span>)}</div>
-            ))}
-          </div>
+          <Code language="ir" label="LLVM IR" lines={ir} />
+        </li>
+        <li>
+          <h3>And WebAssembly, which your browser runs</h3>
+          <Code language="wasm" label="WebAssembly" lines={wasm} />
         </li>
       </ol>
     </div>

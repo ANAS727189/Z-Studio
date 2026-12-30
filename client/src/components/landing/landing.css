@@ -121,7 +121,7 @@
 .landing .trace-source > * { display: block; width: 100%; padding: 0.2rem 0.75rem; border-radius: 0.5rem; text-align: left; white-space: pre; outline-offset: -2px; }
 .landing .trace-source button:hover { background: rgb(60 70 104 / 0.5); }
 .landing .trace-source button[aria-pressed='true'] { background: var(--line); box-shadow: inset 4px 0 var(--coral); }
-.landing .trace-stages { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.75rem; min-height: 38rem; align-content: start; }
+.landing .trace-stages { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.75rem; min-height: 46rem; align-content: start; }
 .landing .trace-stages h3 { font-weight: 650; }
 .landing .trace-tokens { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-top: 0.6rem; }
 .landing .trace-tokens code { padding: 0.1rem 0.6rem; border: 1px solid var(--line); border-radius: 0.4rem; }
@@ -130,7 +130,7 @@
 
 /* The language on a card */
 .landing .card { margin-top: 2rem; padding: 0.5rem clamp(1rem, 3vw, 2rem); border-radius: 1.25rem; background: var(--white); color: var(--navy); }
-.landing .card > div { display: grid; grid-template-columns: minmax(0, 22rem) minmax(0, 1fr); gap: 0.1rem 2rem; padding: 0.7rem 0; }
+.landing .card > div { display: grid; grid-template-columns: minmax(0, 25rem) minmax(0, 1fr); gap: 0.1rem 2rem; padding: 0.7rem 0; }
 .landing .card > div + div { border-top: 1px solid #d9deea; }
 .landing .card code { font-weight: 600; }
 .landing .card .zmm-string { color: #a83a12; }
