@@ -6,13 +6,13 @@ export const QuickStartContent = () => (
       <div className="bg-gray-900 p-4 rounded-lg border border-gray-800">
         <h4 className="text-lg font-semibold text-white mb-2">1. Start the Frontend</h4>
         <div className="bg-black p-3 rounded">
-          <code className="text-green-400">npm run dev</code>
+          <code className="text-green-400">cd client && npm run dev</code>
         </div>
       </div>
       <div className="bg-gray-900 p-4 rounded-lg border border-gray-800">
         <h4 className="text-lg font-semibold text-white mb-2">2. Start the Server</h4>
         <div className="bg-black p-3 rounded">
-          <code className="text-green-400">npm run start</code>
+          <code className="text-green-400">cd server && go run ./src/main.go</code>
         </div>
       </div>
     </div>

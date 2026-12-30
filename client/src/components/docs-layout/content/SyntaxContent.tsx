@@ -31,7 +31,7 @@ end`}
         <li>• Blocks are enclosed in curly braces <code className="bg-gray-800 px-2 py-1 rounded">{ }</code></li>
         <li>• Semicolons are not required</li>
         <li>• Strings are enclosed in double quotes <code className="bg-gray-800 px-2 py-1 rounded">" "</code></li>
-        <li>• Use <code className="bg-gray-800 px-2 py-1 rounded">input(var)</code> for user input</li>
+        <li>• Use <code className="bg-gray-800 px-2 py-1 rounded">input(var)</code> to read a number, or a line of text if var holds a string</li>
         <li>• Use <code className="bg-gray-800 px-2 py-1 rounded">print()</code> for output</li>
       </ul>
     </div>

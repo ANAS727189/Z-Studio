@@ -6,7 +6,7 @@ export const ProjectStructureContent = () => (
 {`Z-studio/
 ├── client/           # Web code editor (client)
 ├── server/           # Backend server (routes Z-- and Judge0 calls)
-├── compiler(z--)/    # Z-- compiler: Lexer, Parser, AST, CodeGen
+├── Compiler/         # Z-- compiler: Lexer, Parser, AST, CodeGen
 ├── docs/             # Language reference, examples, roadmap
 └── README.md`}
       </pre>

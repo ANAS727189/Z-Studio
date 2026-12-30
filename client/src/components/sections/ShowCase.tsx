@@ -136,7 +136,7 @@ const ShowCase = () => {
             </div>
             
             <p className="text-slate-500 max-w-md mx-auto">
-              Real-time compilation, intelligent autocomplete, and seamless debugging - all in your browser.
+              Write it, run it, and see the output, all in your browser.
             </p>
           </motion.div>
         </motion.div>

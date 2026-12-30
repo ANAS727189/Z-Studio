@@ -1,5 +1,6 @@
 import React, { useState, useRef } from "react";
 import { motion, useInView } from "framer-motion";
+import { useNavigate } from "react-router-dom";
 import { 
   Code, 
   Zap, 
@@ -33,6 +34,7 @@ interface FeatureCardProps {
 
 const FeatureCard: React.FC<FeatureCardProps> = ({ feature, index, isHovered, onHover, onLeave }) => {
   const cardRef = useRef(null);
+  const navigate = useNavigate();
   const isInView = useInView(cardRef, { once: true, margin: "-100px" });
   
   const isActive = isHovered === index;
@@ -192,6 +194,10 @@ const FeatureCard: React.FC<FeatureCardProps> = ({ feature, index, isHovered, on
           {/* Magnetic Interaction Element */}
           <div className="mt-8 pt-6 border-t border-slate-700/50">
             <motion.div
+              role="link"
+              tabIndex={0}
+              onClick={() => navigate('/docs')}
+              onKeyDown={(e) => e.key === 'Enter' && navigate('/docs')}
               className={`group/explore flex items-center gap-3 text-sm cursor-pointer transition-all duration-300 ${
                 isActive ? 'text-cyan-300' : 'text-slate-500'
               }`}
@@ -259,12 +265,12 @@ const Features = () => {
     {
       icon: Zap,
       title: "LLVM IR Generation",
-      description: "Advanced backend process that generates Low-Level Virtual Machine Intermediate Representation for cross-platform optimization.",
+      description: "Advanced backend process that generates Low-Level Virtual Machine Intermediate Representation, the same format Clang and Rust compile to.",
       highlights: [
         "LLVM IR code generation",
-        "Cross-platform optimization",
-        "Assembly generation potential",
-        "Performance optimization ready"
+        "Runs with the LLVM interpreter",
+        "Readable .ll output",
+        "Same results as the C backend"
       ],
       color: "from-yellow-500 to-orange-600"
     },
