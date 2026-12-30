@@ -14,7 +14,7 @@ function App() {
 
  return (
   <>
-   <div className="bg-[#060111] min-h-screen text-white">
+   <div className="min-h-screen">
         <Routes>
             <Route path = "/" element = {<LandingPage />} />
              <Route path = "/docs" element = {<Docs />} />

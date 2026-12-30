@@ -1,124 +1,36 @@
-@import url('https://fonts.googleapis.com/css2?family=Poppins:ital,wght@0,100;0,200;0,300;0,400;0,500;0,600;0,700;0,800;0,900;1,100;1,200;1,300;1,400;1,500;1,600;1,700;1,800;1,900&display=swap');
-@import url('https://fonts.googleapis.com/css2?family=Poppins:ital,wght@0,100;0,200;0,300;0,400;0,500;0,600;0,700;0,800;0,900;1,100;1,200;1,300;1,400;1,500;1,600;1,700;1,800;1,900&family=Winky+Rough:ital,wght@0,300..900;1,300..900&display=swap');
 @import "tailwindcss";
 @import "tw-animate-css";
 
-
-
-/* .winky-rough-<uniquifier> {
-  font-family: "Winky Rough", sans-serif;
-  font-optical-sizing: auto;
-  font-weight: <weight>;
-  font-style: normal;
-} */
-
-/* .poppins-thin {
-  font-family: "Poppins", sans-serif;
-  font-weight: 100;
-  font-style: normal;
+@font-face {
+  font-family: Recursive;
+  src: url('/recursive.woff2') format('woff2');
+  font-weight: 400 800;
+  font-display: swap;
 }
 
-.poppins-extralight {
-  font-family: "Poppins", sans-serif;
-  font-weight: 200;
-  font-style: normal;
+/* One look for the whole site. The colours are the logo's. */
+@theme {
+  --color-navy: #212940;   /* page */
+  --color-deep: #171d30;   /* editors, code, wells */
+  --color-raised: #2a3350; /* cards, menus, selected and hovered things */
+  --color-line: #3c4668;   /* borders */
+  --color-snow: #f5f7fb;   /* text */
+  --color-soft: #b4bdd6;   /* less important text */
+  --color-dim: #8c98b9;    /* placeholders, line numbers, comments */
+  --color-brand: #1c96e8;  /* main buttons, with text-ink on them */
+  --color-azure: #7cc6f8;  /* links, focus, the current item */
+  --color-coral: #ff8178;  /* errors and the mark on a selected line */
+  --color-mint: #7ddeb0;   /* success */
+  --color-amber: #ffd08a;  /* waiting */
+  --color-ink: #08111f;
+
+  --font-sans: Recursive, system-ui, sans-serif;
+  --font-sans--font-variation-settings: 'MONO' 0, 'CASL' 0.6;
+  --font-mono: Recursive, ui-monospace, monospace;
+  --font-mono--font-variation-settings: 'MONO' 1, 'CASL' 0.6;
 }
 
-.poppins-light {
-  font-family: "Poppins", sans-serif;
-  font-weight: 300;
-  font-style: normal;
-}
 
-.poppins-regular {
-  font-family: "Poppins", sans-serif;
-  font-weight: 400;
-  font-style: normal;
-}
-
-.poppins-medium {
-  font-family: "Poppins", sans-serif;
-  font-weight: 500;
-  font-style: normal;
-}
-
-.poppins-semibold {
-  font-family: "Poppins", sans-serif;
-  font-weight: 600;
-  font-style: normal;
-}
-
-.poppins-bold {
-  font-family: "Poppins", sans-serif;
-  font-weight: 700;
-  font-style: normal;
-}
-
-.poppins-extrabold {
-  font-family: "Poppins", sans-serif;
-  font-weight: 800;
-  font-style: normal;
-}
-
-.poppins-black {
-  font-family: "Poppins", sans-serif;
-  font-weight: 900;
-  font-style: normal;
-}
-
-.poppins-thin-italic {
-  font-family: "Poppins", sans-serif;
-  font-weight: 100;
-  font-style: italic;
-}
-
-.poppins-extralight-italic {
-  font-family: "Poppins", sans-serif;
-  font-weight: 200;
-  font-style: italic;
-}
-
-.poppins-light-italic {
-  font-family: "Poppins", sans-serif;
-  font-weight: 300;
-  font-style: italic;
-}
-
-.poppins-regular-italic {
-  font-family: "Poppins", sans-serif;
-  font-weight: 400;
-  font-style: italic;
-}
-
-.poppins-medium-italic {
-  font-family: "Poppins", sans-serif;
-  font-weight: 500;
-  font-style: italic;
-}
-
-.poppins-semibold-italic {
-  font-family: "Poppins", sans-serif;
-  font-weight: 600;
-  font-style: italic;
-}
-
-.poppins-bold-italic {
-  font-family: "Poppins", sans-serif;
-  font-weight: 700;
-  font-style: italic;
-}
-
-.poppins-extrabold-italic {
-  font-family: "Poppins", sans-serif;
-  font-weight: 800;
-  font-style: italic;
-}
-
-.poppins-black-italic {
-  font-family: "Poppins", sans-serif;
-  font-weight: 900;
-  font-style: italic;
-} */
 
 @custom-variant dark (&:is(.dark *));
 
@@ -261,7 +173,8 @@
     @apply border-border outline-ring/50;
   }
   body {
-    @apply bg-background text-foreground;
+    @apply bg-navy text-snow font-sans;
+    color-scheme: dark;
   }
 }
 /* Source picked in the compiler view. */
