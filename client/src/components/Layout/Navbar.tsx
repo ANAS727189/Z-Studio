@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { Check, Copy, FileText, Grid3x3, Minus, Plus, RotateCcw, Settings, WrapText } from 'lucide-react';
 import Logo from '../landing/Logo';
 import { Button } from '../ui/button';
+import CatPicture from './CatPicture';
 
 const THEMES = [
   { value: 'z-studio', label: 'Z Studio', bg: '#171d30' },
@@ -97,6 +98,7 @@ const Navbar = ({
         <Link to="/docs" className="rounded-lg hover:text-azure focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-azure">
           Docs
         </Link>
+        <CatPicture />
       </div>
       <div className="flex items-center sm:gap-1">
         {actions}
