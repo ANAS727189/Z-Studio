@@ -109,6 +109,7 @@ This is the heart of the project - a from-scratch compiler built in JavaScript. 
 - `Compiler/src/lexer.js` - Breaks code into tokens
 - `Compiler/src/parser.js` - Understands code structure
 - `Compiler/src/ast.js` - Defines the syntax tree nodes
+- `Compiler/src/analyzer.js` - Works out scopes and types, and reports mistakes
 - `Compiler/src/visitor.js` - Generates C code from AST
 - `Compiler/src/llvm.js` - Generates LLVM IR from AST
 - `Compiler/src/index.js` - Main compiler pipeline
@@ -394,7 +395,7 @@ Z Studio generates **both** C and LLVM IR:
 [2] CLICK RUN
     Browser sends POST request:
     POST /api/zlang/compile
-    Body: { "code": "start\n  let x = 5\n  print(x)\nend" }
+    Body: { "code": "start\n  let x = 5\n  print(x)\nend", "stdin": "" }
     
 [3] SERVER RECEIVES
     Go server at server/src/controllers/zlang.controllers.go:
@@ -463,7 +464,7 @@ Z Studio generates **both** C and LLVM IR:
     lli:
     - Reads the .ll file
     - Executes the instructions
-    - Produces: 5.00 (the printed output)
+    - Produces: 5 (the printed output)
 
 [7] CLEANUP
     - Deletes temp directory
@@ -473,12 +474,12 @@ Z Studio generates **both** C and LLVM IR:
     Go server sends JSON response:
     {
       "success": true,
-      "compilerOutput": "5.00",
-      "programOutput": ""
+      "programOutput": "5\n",
+      "time": 0.02
     }
     
 [9] BROWSER DISPLAYS
-    User sees "5.00" in the output console
+    User sees "5" in the output console
 ```
 
 ---
@@ -535,6 +536,7 @@ Z-Studio/
 │   │   ├── token.js                # Token types and Token class
 │   │   ├── parser.js               # Parser (tokens → AST)
 │   │   ├── ast.js                  # AST node definitions
+│   │   ├── analyzer.js             # Scopes and types
 │   │   ├── visitor.js              # C code generator
 │   │   └── llvm.js                 # LLVM IR generator
 │   ├── test/                       # Test files

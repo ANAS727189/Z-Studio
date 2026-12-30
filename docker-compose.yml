@@ -20,8 +20,6 @@ services:
     environment:
       - PORT=7000
       - COMPILER_PATH=/app/Compiler/src/index.js
-    volumes:
-      - ./tmp:/tmp
     networks:
       - zstudio
 
