@@ -18,6 +18,8 @@ class ProgramFailure {
   }
 }
 
+class OutOfInput extends ProgramFailure {}
+
 class Output {
   // waiting is a global of the program. While it is not 0, the program counts it down as it
   // runs and calls look when it gets there, so output is not stuck behind a long calculation.
@@ -66,20 +68,23 @@ class Input {
     this.position = 0;
   }
 
+  runOut({ line, name }) {
+    throw new OutOfInput(`Runtime error at line ${line}: input(${name}) has no input left to read`);
+  }
+
   // Reads like scanf("%lf")
   number({ line, name }) {
     const { status, value, position } = readNumber(this.bytes, this.position);
     this.position = position;
     if (status === READ) return value;
-    throw new ProgramFailure(`Runtime error at line ${line}: input(${name}) ${status === NO_INPUT ? 'has no input left to read' : 'expected a number'}`);
+    if (status === NO_INPUT) this.runOut({ line, name });
+    throw new ProgramFailure(`Runtime error at line ${line}: input(${name}) expected a number`);
   }
 
   // Reads like scanf(" %1023[^\n]"): the rest of the line, up to 1023 bytes.
   text({ line, name }) {
     const start = skipSpaces(this.bytes, this.position);
-    if (start >= this.bytes.length) {
-      throw new ProgramFailure(`Runtime error at line ${line}: input(${name}) has no input left to read`);
-    }
+    if (start >= this.bytes.length) this.runOut({ line, name });
     const newline = this.bytes.indexOf(10, start);
     const end = Math.min(newline < 0 ? this.bytes.length : newline, start + MAX_INPUT_TEXT);
     this.position = end;
@@ -98,8 +103,8 @@ function explain(error) {
   return null;
 }
 
-export function runWasm(wasm, { stdin = '', write }) {
-  const module = new WebAssembly.Module(wasm);
+export function runWasm(wasm, { stdin = '', write, askForInput = false }) {
+  const module = wasm instanceof WebAssembly.Module ? wasm : new WebAssembly.Module(wasm);
   // places are the source positions that can fail: { line, name, size }
   const { texts, places } = JSON.parse(new TextDecoder().decode(WebAssembly.Module.customSections(module, 'zmm')[0]));
 
@@ -125,6 +130,7 @@ export function runWasm(wasm, { stdin = '', write }) {
   };
 
   let error = null;
+  let needsInput = false;
   try {
     const instance = new WebAssembly.Instance(module, { host, text: texts.map(text => fromBytes(encode(text))) });
     output = new Output(write, instance.exports.waiting);
@@ -132,7 +138,38 @@ export function runWasm(wasm, { stdin = '', write }) {
   } catch (thrown) {
     error = explain(thrown);
     if (error === null) throw thrown;
+    needsInput = askForInput && thrown instanceof OutOfInput;
   }
   output?.flush();
-  return { error };
+  return needsInput ? { error, needsInput } : { error };
+}
+
+/**
+ * Runs a program that can be given more input when it runs out. Nothing can pause WebAssembly
+ * in every browser, so it runs from the start again with the longer input. The same input
+ * always gives the same output, and what was already written is left out.
+ */
+export function createSession(wasm, { stdin = '', write }) {
+  const module = new WebAssembly.Module(wasm);
+  let written = 0;
+
+  // line is what to add to the input, without its line end.
+  const run = line => {
+    if (line !== undefined) stdin += `${stdin === '' || stdin.endsWith('\n') ? '' : '\n'}${line}\n`;
+    let printed = 0;
+    return runWasm(module, {
+      stdin,
+      askForInput: true,
+      write: text => {
+        const end = printed + text.length;
+        if (end > written) {
+          write(text.slice(Math.max(written - printed, 0)));
+          written = end;
+        }
+        printed = end;
+      }
+    });
+  };
+
+  return { run };
 }

@@ -50,3 +50,5 @@ export function createOutputStream({ onText, onCut, now = () => performance.now(
 
   return { write, flush };
 }
+
+export type OutputStream = ReturnType<typeof createOutputStream>;

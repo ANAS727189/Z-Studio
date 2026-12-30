@@ -80,12 +80,13 @@ const newRegions = isMain => ({
  * frees them. The arrays of the main program are at the bottom of the memory and the table.
  * Above them is a stack with the arrays of every running call.
  */
-class WasmGenerator {
+export class WasmGenerator {
   constructor(analysis) {
     this.analysis = analysis;
     this.signatures = new Map(); // encoded function type -> index
     this.places = []; // positions in the source that can fail at run time
     this.line = 1;
+    this.range = null; // the source of the code being emitted, for debugInfo
 
     // Strings are imported constants. Imports are numbered first, so find them all now.
     this.texts = new Map([['', 0]]);
@@ -106,11 +107,11 @@ class WasmGenerator {
   }
 
   visit_ProgramNode(node) {
-    const functions = [
+    this.compiled = [
       this.countStep(),
       this.remainder(),
       ...[...this.analysis.functions.values()].map(fn => this.userFunction(fn)),
-      this.mainFunction(node.statements.filter(statement => statement.kind !== 'FunctionNode'))
+      this.mainFunction(node.statements.filter(statement => statement.kind !== 'FunctionNode'), node.parts)
     ];
     return encodeModule({
       imports: [
@@ -118,7 +119,7 @@ class WasmGenerator {
         ...[...this.texts.values()].map(i => [...name('text'), ...name(String(i)), 3, TEXT, 0])
       ],
       types: [...this.signatures.values()].map(({ type }) => type),
-      functions,
+      functions: this.compiled,
       ...this.storage(),
       exports: [
         [...name('main'), 0, ...unsigned(this.functionIndex.get('main'))],
@@ -129,6 +130,24 @@ class WasmGenerator {
         bytes: [...new TextEncoder().encode(JSON.stringify({ texts: [...this.texts.keys()], places: this.places }))]
       }
     });
+  }
+
+  // Names and source ranges, which are not part of the module, for wasm-wat.js.
+  debugInfo() {
+    const strings = new Map([['', null]]);
+    for (const { kind, value, range } of this.analysis.types.keys()) {
+      if (kind === 'StringNode' && !strings.has(value)) strings.set(value, range);
+    }
+    const variables = [...this.analysis.globals.values()].filter(({ type }) => type.kind !== 'array');
+    return {
+      functionNames: [...this.functionIndex.keys()],
+      functions: this.compiled.map(fn => fn.debug),
+      globals: [
+        ...[...strings].map(([text, range]) => ({ name: `text.${this.texts.get(text)}`, text, range })),
+        ...['zmm.numbers_top', 'zmm.strings_top', 'zmm.waiting'].map(id => ({ name: id, range: null })),
+        ...variables
+      ]
+    };
   }
 
   // The memory, the table and the globals.
@@ -173,33 +192,45 @@ class WasmGenerator {
     this.regions = newRegions(false);
     this.slots = this.layOut(fn.locals, this.regions, variable => {
       const param = fn.params.indexOf(variable);
-      return param >= 0 ? param : this.addLocal(valueType(variable.type));
+      return param >= 0 ? param : this.addLocal(valueType(variable.type), variable.name, variable.range);
     });
 
-    for (const [id, { type }] of fn.locals) {
+    const { head, tail } = fn.node.parts;
+    for (const [id, { type, range }] of fn.locals) {
+      this.range = range;
       if (type.kind === 'string' && this.slots.get(id).index >= params.length) this.clear(id);
     }
+    this.range = head;
     // return jumps to the end of this block, so there is one place that leaves the frame.
     this.open(OP.block, valueType(fn.returnType));
     this.visitStatements(fn.node.body);
+    this.range = tail;
     this.pushZero(fn.returnType);
     this.close();
 
-    const { code } = this;
+    const { code, marks } = this;
     this.code = [];
+    this.marks = [];
+    this.range = head;
     this.emitStep();
     this.enterFrame();
-    this.emit(code);
+    for (const { start, range } of marks) this.marks.push({ start: start + this.code.length, range });
+    this.range = tail;
+    for (const byte of code) this.code.push(byte);
     this.leaveFrame();
     return this.finishFunction();
   }
 
-  mainFunction(statements) {
+  mainFunction(statements, { head, tail }) {
     this.startFunction([], []);
+    this.head = head;
+    this.tail = tail;
+    this.range = head;
     this.regions = this.globalRegions;
     this.slots = new Map();
     this.fillArrays(this.regions.string);
     this.visitStatements(statements);
+    this.range = tail;
     return this.finishFunction();
   }
 
@@ -254,12 +285,18 @@ class WasmGenerator {
     this.locals = [];
     this.temps = new Map();
     this.code = [];
+    this.marks = []; // { start, range }: from this byte of code on, the source is range
+    this.names = params.map((_, i) => fn?.params[i] ?? { name: `zmm.${i}`, range: null }); // of params and locals
+    this.head = fn?.node.parts.head ?? null;
+    this.tail = fn?.node.parts.tail ?? null;
+    this.range = this.head;
     this.depth = 0; // how many blocks are open
     this.loops = [];
   }
 
   finishFunction() {
-    return { type: this.type, body: functionBody(this.locals, this.code) };
+    const { head, tail, names, marks } = this;
+    return { type: this.type, body: functionBody(this.locals, this.code), debug: { head, tail, locals: names, marks } };
   }
 
   // --- The stack of arrays ---------------------------------------------------------
@@ -332,7 +369,7 @@ class WasmGenerator {
   }
 
   baseOf(region) {
-    region.base ??= this.addLocal(I32);
+    region.base ??= this.addLocal(I32, region.kind === 'double' ? 'zmm.numbers' : 'zmm.strings');
     return region.base;
   }
 
@@ -351,10 +388,12 @@ class WasmGenerator {
 
   // Run time errors name the line of the innermost node that knows its line.
   visit(node) {
-    const { line } = this;
+    const { line, range } = this;
     if (node.loc) this.line = node.loc.line;
+    if (node.range) this.range = node.range;
     this[`visit_${node.kind}`](node);
     this.line = line;
+    this.range = range;
   }
 
   visitStatements(statements) {
@@ -387,12 +426,15 @@ class WasmGenerator {
     const putAside = elements.some(readsArrays);
     const own = this.regions[kind];
     const target = putAside ? { region: own, offset: own.arrays } : slot;
+    const { range } = this;
 
     elements.forEach((element, i) => {
+      this.range = element.range;
       this.pushAddress({ region: target.region, offset: target.offset + i * STEP[kind] });
       this.visit(element);
       this.storeElement({ type: { kind }, offset: 0 });
     });
+    this.range = range;
     if (!putAside) return;
     own.size = Math.max(own.size, own.arrays + size);
     this.pushAddress(slot);
@@ -412,7 +454,7 @@ class WasmGenerator {
     this.emit(OP.local_tee, unsigned(address));
     this.visit(node.expr);
     const right = this.analysis.types.get(node.expr);
-    const value = this.temp(`right ${right.kind}`, valueType(right));
+    const value = this.temp(`right_${right.kind}`, valueType(right));
     this.setLocal(value);
 
     const kind = node.op.tokenKind;
@@ -443,13 +485,17 @@ class WasmGenerator {
   }
 
   visit_IfNode(node) {
+    const { head, otherwise, tail } = node.parts;
+    this.range = head;
     this.condition(node.condition);
     this.open(OP.if);
     this.visitStatements(node.then_block);
     if (node.else_block) {
+      this.range = otherwise;
       this.emit(OP.else);
       this.visitStatements(node.else_block);
     }
+    this.range = tail;
     this.close();
   }
 
@@ -465,7 +511,8 @@ class WasmGenerator {
     });
   }
 
-  loop({ condition, body }, advance) {
+  loop({ condition, body, increment, parts }, advance) {
+    this.range = parts.head;
     const exit = this.open(OP.block);
     const again = this.open(OP.loop);
     this.emitStep();
@@ -475,9 +522,12 @@ class WasmGenerator {
     this.loops.push({ exit, next });
     this.visitStatements(body);
     this.loops.pop();
+    this.range = parts.tail;
     this.close();
+    this.range = increment?.range ?? parts.tail;
     advance();
     this.jump(again);
+    this.range = parts.tail;
     this.close();
     this.close();
   }
@@ -562,13 +612,15 @@ class WasmGenerator {
 
   // Leaves 1 or 0 as an i32. Everything except 0 is true, even nan.
   condition(node) {
+    const { line, range } = this;
+    if (node.range) this.range = node.range;
     if (!this.isTruth(node)) {
       this.visit(node);
       this.pushNumber(0);
       this.emit(OP.f64_ne);
+      this.range = range;
       return;
     }
-    const { line } = this;
     if (node.loc) this.line = node.loc.line;
     const kind = node.op.tokenKind;
     if (kind === TokenType.NOT) {
@@ -589,6 +641,7 @@ class WasmGenerator {
       this.compare(kind, this.isString(node.left));
     }
     this.line = line;
+    this.range = range;
   }
 
   compare(kind, isText) {
@@ -679,6 +732,8 @@ class WasmGenerator {
 
   // Checks an index and leaves where the element is, for loadElement and storeElement.
   pushElement(node) {
+    const outer = this.range;
+    this.range = node.parts?.target ?? node.range;
     const { type, slot } = this.variable(node.name);
     const index = this.temp('index', F64);
     this.visit(node.index);
@@ -703,6 +758,7 @@ class WasmGenerator {
       this.emit(OP.i32_const, signed(slot.offset), OP.i32_add);
     }
     this.addBase(slot.region);
+    this.range = outer;
     return { type: type.elem, offset: slot.offset };
   }
 
@@ -721,6 +777,7 @@ class WasmGenerator {
   // --- Emitting --------------------------------------------------------------------------
 
   emit(...parts) {
+    if (this.marks.at(-1)?.range !== this.range) this.marks.push({ start: this.code.length, range: this.range });
     for (const part of parts) {
       for (const byte of part) this.code.push(byte);
     }
@@ -779,14 +836,15 @@ class WasmGenerator {
     this.emit(OP.local_set, unsigned(index));
   }
 
-  addLocal(type) {
+  addLocal(type, id = `zmm.${this.names.length}`, range = null) {
     this.locals.push(type);
+    this.names.push({ name: id, range });
     return this.paramCount + this.locals.length - 1;
   }
 
   // A local for a value that is used up before the same hint is needed again.
   temp(hint, type) {
-    if (!this.temps.has(hint)) this.temps.set(hint, this.addLocal(type));
+    if (!this.temps.has(hint)) this.temps.set(hint, this.addLocal(type, `zmm.${hint}`));
     return this.temps.get(hint);
   }
 

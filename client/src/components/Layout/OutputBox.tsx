@@ -1,14 +1,16 @@
 import React, { useCallback, useLayoutEffect, useRef } from 'react';
 import { Card, CardContent, CardHeader } from '../ui/card';
-import { Monitor, Loader2, AlertCircle, CheckCircle, Copy, Download, Clock, MemoryStick, Square } from 'lucide-react';
-import type { RunResult } from '../../utils/runCode';
+import { Monitor, Loader2, AlertCircle, CheckCircle, Copy, Download, Clock, MemoryStick, Square, Keyboard } from 'lucide-react';
+import type { BrowserResult } from '../../utils/runInBrowser';
 import type { CodeLocation } from '../../hooks/useProblems';
 import ErrorText from './ErrorText';
 import OutputText from './OutputText';
+import ProgramInput from './ProgramInput';
 
 interface OutputBoxProps {
-  result: RunResult | null; // null until there is something to show
+  result: BrowserResult | null; // null until there is something to show
   isLoading: boolean;
+  onInput: (text: string, isLast?: boolean) => void; // what is typed while a program waits for input
   onGoToError?: (location: CodeLocation) => void;
 }
 
@@ -53,7 +55,7 @@ function useFollowEnd(shouldFollow: boolean) {
   return { box, onScroll, onWheel, content };
 }
 
-const OutputBox: React.FC<OutputBoxProps> = ({ result, isLoading, onGoToError }) => {
+const OutputBox: React.FC<OutputBoxProps> = ({ result, isLoading, onInput, onGoToError }) => {
   const error = result?.error;
   const note = [result?.isCut && OUTPUT_CUT, result?.isStopped && STOPPED].filter(Boolean).join(' ');
   const text = [result?.output.trimEnd(), note, error].filter(Boolean).join('\n\n');
@@ -61,7 +63,11 @@ const OutputBox: React.FC<OutputBoxProps> = ({ result, isLoading, onGoToError })
   const { box, onScroll, onWheel, content } = useFollowEnd(!!result && (isLoading || (!!error && !!result.output)));
   const ending = !result || isLoading ? '' : error ? 'Run failed.' : result.isStopped ? 'Run stopped.' : 'Run finished.';
 
-  const status = isLoading
+  const isWaiting = result?.typing === 'needed';
+
+  const status = isWaiting
+    ? { icon: <Keyboard className="w-4 h-4 text-amber-300" />, text: 'Waiting for input', color: 'text-amber-300' }
+    : isLoading
     ? { icon: <Loader2 className="w-4 h-4 text-blue-400 animate-spin" />, text: 'Executing...', color: 'text-blue-400' }
     : error
       ? { icon: <AlertCircle className="w-4 h-4 text-red-400" />, text: 'Error', color: 'text-red-400' }
@@ -118,7 +124,7 @@ const OutputBox: React.FC<OutputBoxProps> = ({ result, isLoading, onGoToError })
       
       <CardContent className="p-0 flex-1 flex flex-col min-h-0">
         <div className="flex-1 overflow-hidden">
-          <div ref={box} onScroll={onScroll} onWheel={onWheel} className="p-3 sm:p-4 h-full overflow-y-auto scrollbar-thin scrollbar-thumb-[#2a2a34] scrollbar-track-[#0f0f17]">
+          <div ref={box} tabIndex={-1} onScroll={onScroll} onWheel={onWheel} className="p-3 sm:p-4 h-full outline-none overflow-y-auto scrollbar-thin scrollbar-thumb-[#2a2a34] scrollbar-track-[#0f0f17]">
             {isLoading && !result ? (
               <div className="flex items-center justify-center h-full">
                 <div className="text-center">
@@ -132,9 +138,10 @@ const OutputBox: React.FC<OutputBoxProps> = ({ result, isLoading, onGoToError })
               </div>
             ) : result ? (
               <div ref={content} className="space-y-3 font-mono text-xs sm:text-sm leading-relaxed">
-                {result.output && (
+                {(result.output || result.typing) && (
                   <pre className="whitespace-pre-wrap break-words text-gray-100 bg-[#1a1a24] p-2 sm:p-3 rounded-lg border border-[#2a2a34]">
                     <OutputText text={result.output} />
+                    {result.typing && <ProgramInput isNeeded={isWaiting} onSend={onInput} />}
                   </pre>
                 )}
                 {note && <p className="text-gray-400">{note}</p>}
@@ -183,8 +190,8 @@ const OutputBox: React.FC<OutputBoxProps> = ({ result, isLoading, onGoToError })
             )}
           </div>
           <div className="flex items-center space-x-2">
-            <div className={`w-2 h-2 rounded-full ${isLoading ? 'bg-blue-400' : 'bg-green-400'}`}></div>
-            <span className="text-gray-400">{isLoading ? 'Running' : 'Ready'}</span>
+            <div className={`w-2 h-2 rounded-full ${isWaiting ? 'bg-amber-300' : isLoading ? 'bg-blue-400' : 'bg-green-400'}`}></div>
+            <span className="text-gray-400">{isWaiting ? 'Waiting' : isLoading ? 'Running' : 'Ready'}</span>
           </div>
         </div>
       </div>

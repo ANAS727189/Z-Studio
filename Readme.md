@@ -41,7 +41,8 @@
 * Real-time syntax highlighting for Z-- and popular languages (C, C++, Java, Python, JavaScript, Go, Rust).
 * Runs Z-- in your browser, in a web worker. Your code is not sent to a server.
 * Shows output while the program runs, with a Stop button. Programs are stopped after 60 seconds, and output is cut at 1 MB.
-* `input()` reads from the Standard Input box, filled in before you press Run.
+* `input()` in a Z-- program reads from the Standard Input box first. When that runs out, the program waits and you type in the output, like in a terminal. Other languages only read the box.
+* A Compiler panel with the tokens, syntax tree, LLVM IR, C and WebAssembly of a Z-- program, each linked to the source line it came from.
 * Auto-save in your browser, multiple files, and Ctrl+S to save by hand.
 * Share links that hold the code, language and input after the `#`, so nothing is stored on a server.
 * Example programs that open in a new tab. They live in `client/src/examples/`, listed in `examples.json`, with expected outputs in `Compiler/test/examples/`.

@@ -5,9 +5,10 @@ import { Terminal} from "lucide-react"
 interface InputBoxProps {
   input: string;
   onChange: (value: string) => void;
+  canTypeLater: boolean; // the program can also ask while it runs
 }
 
-const InputBox: React.FC<InputBoxProps> = ({ input, onChange }) => {
+const InputBox: React.FC<InputBoxProps> = ({ input, onChange, canTypeLater }) => {
   return (
     <Card className="h-full bg-[#0a0a0f] border-[#1a1a24] shadow-2xl">
       <CardHeader className="bg-[#0f0f17] border-b border-[#1a1a24] pb-2 sm:pb-3">
@@ -21,7 +22,7 @@ const InputBox: React.FC<InputBoxProps> = ({ input, onChange }) => {
           aria-label="Standard Input"
           value={input}
           onChange={(e) => onChange(e.target.value)}
-          placeholder="Enter your input here..."
+          placeholder={canTypeLater ? 'Enter your input here, or type it when the program asks for it.' : 'Enter your input here...'}
           className="w-full h-full p-3 sm:p-4 bg-transparent border-none outline-none resize-none font-mono text-xs sm:text-sm text-gray-100 placeholder-gray-500 focus:placeholder-gray-400 transition-colors duration-200"
           style={{ 
             minHeight: '150px',
