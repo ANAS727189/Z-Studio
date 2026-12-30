@@ -9,6 +9,7 @@ class Lexer {
         this.line = 1;
         this.column = 0;
         this.errors = [];
+        this.diagnostics = []; // the same errors as { line, column, message }
         this.errorLines = new Set();
         this.nextChar();
     }
@@ -46,6 +47,7 @@ class Lexer {
         this.errorLines.add(line);
         const error = `Lexing error at line ${line}, column ${column}: ${message}${suggestion ? ` [Suggestion: ${suggestion}]` : ''}`;
         this.errors.push(error);
+        this.diagnostics.push({ line, column, message: suggestion ? `${message}. ${suggestion}` : message });
     }
 
 

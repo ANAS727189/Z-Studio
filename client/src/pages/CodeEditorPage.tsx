@@ -1,11 +1,15 @@
 import { useCallback, useEffect, useState } from 'react';
+import type { Diagnostic } from '@compiler/compile.js';
 import { InputBox, OutputBox, CodeEditorBox, RunBar, Navbar } from '../components/page';
+import { useCompilation } from '../hooks/useCompilation';
 import { LANGUAGES, type LanguageKey } from '../lib/languages';
 import { runCode, type RunResult } from '../utils/runCode';
 import {
   addFile, closeFile, loadEditor, renameFile, storeEditor, switchLanguage,
   type EditorSettings, type WorkspaceFile,
 } from '../utils/workspace';
+
+const NO_DIAGNOSTICS: Diagnostic[] = [];
 
 const CodeEditorPage = () => {
   const [initial] = useState(loadEditor);
@@ -17,6 +21,7 @@ const CodeEditorPage = () => {
 
   const { files, activeFile } = workspace;
   const { language, code } = files[activeFile];
+  const compilation = useCompilation(language, code);
 
   useEffect(() => {
     storeEditor({ workspace, input, settings });
@@ -93,6 +98,7 @@ const CodeEditorPage = () => {
           <CodeEditorBox
             activeLanguage={language}
             files={files}
+            diagnostics={compilation?.diagnostics ?? NO_DIAGNOSTICS}
             activeFile={activeFile}
             setActiveFile={name => setWorkspace(w => ({ ...w, activeFile: name }))}
             onChange={handleChange}

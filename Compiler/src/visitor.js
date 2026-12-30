@@ -104,8 +104,8 @@ class CodeGenerator {
   }
 
   visit(node) {
-    const method = this[`visit_${node?.constructor?.name}`];
-    if (!method) throw new Error(`No C visitor for ${node?.constructor?.name || 'unknown node'}`);
+    const method = this[`visit_${node?.kind}`];
+    if (!method) throw new Error(`No C visitor for ${node?.kind || 'unknown node'}`);
     const previous = this.line;
     if (node.loc) this.line = node.loc.line;
     const result = method.call(this, node);

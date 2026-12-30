@@ -23,6 +23,7 @@ class Parser {
     this.peekToken = null; // Next token
     this.lexer = lexer; // Lexer instance
     this.errors = [];
+    this.diagnostics = []; // the same errors as { line, column, message }
     this.symbols = new Set();
     this.functions = new Set();
     this.last_pos = [1, 0]; // [line, column]
@@ -37,14 +38,19 @@ class Parser {
     const error = `Parsing error at line ${line}, column ${column}: ${message}${
       suggestion ? ` [Suggestion: ${suggestion}]` : ""
     }`;
+    const diagnostic = { line, column, message: suggestion ? `${message}. ${suggestion}` : message };
     const last = this.lastError;
     if (last && last.line === line) {
       // Same spot: the later message is the more specific one. Same line: fallout from the first.
-      if (last.column === column) this.errors[this.errors.length - 1] = error;
+      if (last.column === column) {
+        this.errors[this.errors.length - 1] = error;
+        this.diagnostics[this.diagnostics.length - 1] = diagnostic;
+      }
       return;
     }
     this.lastError = { line, column };
     this.errors.push(error);
+    this.diagnostics.push(diagnostic);
   }
 
   // The operator token behind "+=" and friends, or null when the current token is not one.
@@ -121,7 +127,10 @@ class Parser {
   program() {
     const tree = this.parseProgram();
     // Bad characters make the parser errors around them meaningless, so report those alone.
-    if (this.lexer.errors.length > 0) this.errors = [...this.lexer.errors];
+    if (this.lexer.errors.length > 0) {
+      this.errors = [...this.lexer.errors];
+      this.diagnostics = [...this.lexer.diagnostics];
+    }
     return tree;
   }
 

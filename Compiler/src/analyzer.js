@@ -44,10 +44,12 @@ export class Analyzer {
     this.loc = { line: 1, column: 1 };
   }
 
+  get diagnostics() {
+    return [...this.problems].sort((a, b) => a.line - b.line || a.column - b.column);
+  }
+
   get errors() {
-    return [...this.problems]
-      .sort((a, b) => a.line - b.line || a.column - b.column)
-      .map(p => `Error at line ${p.line}, column ${p.column}: ${p.message}`);
+    return this.diagnostics.map(p => `Error at line ${p.line}, column ${p.column}: ${p.message}`);
   }
 
   analyze(program) {
@@ -237,7 +239,7 @@ export class Analyzer {
     } else if (node instanceof FunctionNode) {
       this.report('Functions can only be defined at the top level');
     } else {
-      throw new Error(`No analysis for ${node.constructor.name}`);
+      throw new Error(`No analysis for ${node.kind}`);
     }
   }
 
@@ -359,7 +361,7 @@ export class Analyzer {
       }
       return type;
     }
-    throw new Error(`No analysis for ${node.constructor.name}`);
+    throw new Error(`No analysis for ${node.kind}`);
   }
 
   checkCall(node, fn) {

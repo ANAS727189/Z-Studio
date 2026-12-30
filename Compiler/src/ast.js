@@ -205,6 +205,18 @@ class ExpressionStatementNode extends ASTNode {
   }
 }
 
+// Names each kind of node explicitly, because a minified build renames the classes.
+const kinds = {
+    ProgramNode, AssignmentNode, ArrayAssignmentNode, LetNode, ArrayLiteralNode,
+    ArrayAccessNode, PrintNode, InputNode, IfNode, WhileNode,
+    ForNode, BreakNode, ContinueNode, FunctionNode, CallNode,
+    PrefixOpNode, PostfixOpNode, ReturnNode, BinOpNode, UnaryOpNode,
+    NumberNode, StringNode, BooleanNode, VarNode, ExpressionStatementNode
+};
+for (const [kind, nodeClass] of Object.entries(kinds)) {
+    Object.defineProperty(nodeClass.prototype, 'kind', { value: kind });
+}
+
 export {
     ASTNode, ProgramNode, AssignmentNode, ArrayAssignmentNode, LetNode, ArrayLiteralNode, ArrayAccessNode,
     PrintNode, InputNode, IfNode, WhileNode, ForNode, BreakNode, ContinueNode,

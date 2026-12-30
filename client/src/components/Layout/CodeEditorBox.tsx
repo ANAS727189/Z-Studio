@@ -2,6 +2,7 @@ import React, { useState, useCallback, useEffect, useMemo, useRef } from 'react'
 import Editor from "@monaco-editor/react";
 import type { BeforeMount, OnMount } from "@monaco-editor/react";
 import { registerZmmLanguage } from '../../lib/zmmLanguage';
+import type { Diagnostic } from '@compiler/compile.js';
 import type { WorkspaceFile } from '../../utils/workspace';
 import { Card, CardContent, CardHeader } from "../ui/card";
 import { Badge } from "../ui/badge";
@@ -33,6 +34,7 @@ interface CodeEditorBoxProps {
   activeLanguage: string;
   files: Record<string, WorkspaceFile>;
   activeFile: string;
+  diagnostics: Diagnostic[];
   setActiveFile: (file: string) => void;
   onChange: (value: string | undefined) => void;
   theme: string;
