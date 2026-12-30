@@ -284,7 +284,8 @@ class LLVMGenerator {
 
   finishFunction() {
     this.emit('}');
-    this.functionLines.push(...this.lines, { code: '', range: null });
+    // Not push(...lines), which overflows the stack on long programs.
+    this.functionLines = this.functionLines.concat(this.lines, { code: '', range: null });
     this.lines = [];
   }
 

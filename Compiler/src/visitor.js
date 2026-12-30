@@ -179,7 +179,11 @@ class CodeGenerator {
       return;
     }
     const { type } = this.analysis.lookup(node.name, this.fn);
-    this.emit(`var_${node.name} = ${ZERO[type.kind]};`);
+    if (type.kind !== 'array') {
+      this.emit(`var_${node.name} = ${ZERO[type.kind]};`);
+      return;
+    }
+    this.emit(`for (int i = 0; i < ${type.size}; i++) var_${node.name}[i] = ${ZERO[type.elem.kind]};`);
   }
 
   visit_AssignmentNode(node) {

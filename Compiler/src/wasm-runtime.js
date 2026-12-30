@@ -9,7 +9,7 @@ const STEPS_BETWEEN_LOOKS = 100;
 const MAX_INPUT_TEXT = 1023;
 
 const MSG_MEMORY = 'Runtime error: out of memory';
-const MSG_CRASHED = 'Runtime error: the program crashed. This is usually recursion that never stops.';
+const MSG_CRASHED = 'Runtime error: too many function calls inside each other. Is there recursion that never stops?';
 
 // Ends a program that did something wrong. Not an Error, so it can't be mistaken for one of ours.
 class ProgramFailure {

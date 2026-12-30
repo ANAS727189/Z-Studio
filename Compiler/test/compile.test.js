@@ -42,3 +42,10 @@ test('does not rely on class names, which minifiers change', () => {
   }
   expect(compile('start\nprint(1)\nend').ast.statements[0].kind).toBe('PrintNode');
 });
+
+test('long programs compile', () => {
+  const { diagnostics, ir, c } = compile(`start\nlet a = [0]\n${'a[0]++\n'.repeat(20000)}end`);
+  expect(diagnostics).toEqual([]);
+  expect(ir).not.toBeNull();
+  expect(c).not.toBeNull();
+});

@@ -24,6 +24,8 @@ const programs = [
   ['runtime string concatenation', 'let s = ""\nfor i = 1, i <= 3, i++ {\ns = s + i + ","\n}\nprint(s)', ['1,2,3,']],
   ['string parameters and returns', 'fun greet {\narg = (who)\nreturn "hi " + who\n}\nprint(greet("bob"))', ['hi bob']],
   ['variable declared empty can become a string', 'let s\ns = "x"\nprint(s)', ['x']],
+  ['variable declared empty can become an array', 'let b\nb = [1, 2]\nprint(b[1])\nlet b\nprint(b[1])', ['2', '0']],
+  ['string array declared again is emptied', 'let b\nb = ["x"]\nlet b\nprint(b[0] + "|")', ['|']],
   ['string arrays', 'let a = ["x", "y"]\na[1] = "z"\nprint(a[0] + a[1])', ['xz']],
 
   ['functions can update globals', 'let g = 1\nfun bump {\narg = ()\ng = g + 1\nreturn g\n}\nbump()\nprint(g)', ['2']],

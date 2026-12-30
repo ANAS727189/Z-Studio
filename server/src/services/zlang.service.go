@@ -170,7 +170,7 @@ func explainFailure(ctx context.Context, program commandResult) *CompilerError {
 	case strings.Contains(stderr, "Stack dump") || stderr == "":
 		// Array access is checked, so running out of stack is the one way left to crash.
 		log.Printf("program crashed: %v", program.err)
-		return &CompilerError{Message: "Runtime error: the program crashed. This is usually recursion that never stops."}
+		return &CompilerError{Message: "Runtime error: too many function calls inside each other. Is there recursion that never stops?"}
 	default:
 		return internalError("lli failed: %v: %s", program.err, stderr)
 	}

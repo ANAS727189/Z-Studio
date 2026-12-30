@@ -8,7 +8,7 @@ import { runWasm } from '../src/wasm-runtime.js';
 import { formatNumber, formatIndex, readNumber } from '../src/wasm-number.js';
 import { HAS_CC, LLI, run, runInBrowser, wrap } from './helpers.js';
 
-const CRASHED = 'Runtime error: the program crashed. This is usually recursion that never stops.\n';
+const CRASHED = 'Runtime error: too many function calls inside each other. Is there recursion that never stops?\n';
 const NO_MEMORY = 'Runtime error: out of memory\n';
 
 const output = (body, stdin) => {
