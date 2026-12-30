@@ -11,66 +11,18 @@
 
 ## Big Picture Flow
 
-This is the journey of a Z-- program from the user's keyboard to execution.
+```
+You type a program and press Run
+        |
+        v
+Web worker in your browser
+  source -> tokens -> AST -> types and scopes -> WebAssembly
+        |
+        v
+WebAssembly runs, and output appears as it is printed
+```
 
-```
-┌─────────────────────────────────────────────────────────────────────────┐
-│                           THE JOURNEY OF Z-- CODE                         │
-├─────────────────────────────────────────────────────────────────────────┤
-│                                                                         │
-│  [User]                                                                 │
-│     │                                                                   │
-│     │ types "start\n  let x = 5\n  print(x)\nend"                       │
-│     │                                                                   │
-│     ▼                                                                   │
-│  ┌─────────────┐                                                         │
-│  │   Browser   │  (React + Monaco Editor)                               │
-│  └──────┬──────┘                                                         │
-│         │                                                                │
-│         │ POST /api/zlang/compile                                        │
-│         │ { "code": "..." }                                             │
-│         │                                                                │
-│         ▼                                                                │
-│  ┌─────────────┐                                                         │
-│  │ Go Server   │  (Validates, orchestrates)                            │
-│  └──────┬──────┘                                                         │
-│         │                                                                │
-│         │ writes input.z--                                              │
-│         │ runs: node compiler.js input.z-- output                       │
-│         │                                                                │
-│         ▼                                                                │
-│  ┌──────────────────────────────────────┐                               │
-│  │         Z-- COMPILER                 │                               │
-│  │  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~       │                               │
-│  │  LEXER → PARSER → AST               │                               │
-│  │       ↓         ↓       ↓            │                               │
-│  │   Tokens    Tree    C Code + LLVM   │                               │
-│  └──────┬───────────────────────────────┘                               │
-│         │                                                                │
-│         │ outputs: output.c, output.ll                                 │
-│         │                                                                │
-│         │ runs: lli output.ll                                           │
-│         ▼                                                                │
-│  ┌─────────────┐                                                         │
-│  │ lli (LLVM)  │  Executes the program                                 │
-│  └──────┬──────┘                                                         │
-│         │                                                                │
-│         │ stdout: "5.00"                                                │
-│         │                                                                │
-│         ◄─────────────────────────────────────────────                  │
-│  Go Server                                                                │
-│         │                                                                │
-│         │ { "success": true, "programOutput": "5.00" }                 │
-│         │                                                                │
-│         ◄──────────────────────────────────────────────                 │
-│  Browser                                                                  │
-│         │                                                                │
-│         │ displays "5.00" in console                                    │
-│         │                                                                │
-│  [User sees output]                                                       │
-│                                                                         │
-└─────────────────────────────────────────────────────────────────────────┘
-```
+The LLVM IR and C in the Compiler panel come from the same AST. To run the IR yourself, use the command line and `lli`.
 
 ---
 

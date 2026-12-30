@@ -6,7 +6,7 @@ const LONG = 10_000;
 // Skipping what is off screen keeps a megabyte of output quick to lay out. The height is a
 // guess for the scrollbar, until the chunk has been drawn once.
 const Chunk = memo(({ text }: { text: string }) => (
-  <div style={{ contentVisibility: 'auto', containIntrinsicHeight: `auto ${text.split('\n').length * 1.625}em` }}>
+  <div style={{ contentVisibility: 'auto', containIntrinsicHeight: `auto ${(text.split('\n').length - 1) * 1.625}em` }}>
     {text}
   </div>
 ));

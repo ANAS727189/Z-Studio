@@ -8,7 +8,7 @@ import { runWasm } from '../src/wasm-runtime.js';
 import { formatNumber, formatIndex, readNumber } from '../src/wasm-number.js';
 import { HAS_CC, LLI, run, runInBrowser, wrap } from './helpers.js';
 
-const CRASHED = 'Runtime error: too many function calls inside each other. Is there recursion that never stops?\n';
+const CRASHED = 'Runtime error: too many function calls inside each other. The recursion never stops, or goes too deep.\n';
 const NO_MEMORY = 'Runtime error: out of memory\n';
 
 const output = (body, stdin) => {
@@ -364,5 +364,32 @@ describe('diagnostics are the same as compile()', () => {
     const { wasm, diagnostics } = compileToWasm(source);
     expect(diagnostics).toEqual(compile(source).diagnostics);
     expect(wasm === null).toBe(diagnostics.length > 0);
+  });
+});
+
+describe('found by the final check', () => {
+  test.each(['print(a[-0.5])', 'a[-0.5] = 5', 'a[-0.9]++'])('an empty array has no element to round to: %s', use => {
+    const { stdout, stderr } = matchesLLVM(`let a = []\nlet b = [1, 2]\nprint("x")\n${use}\nprint(b[0])`);
+    expect(stdout).toBe('x\n');
+    expect(stderr).toMatch(/^Runtime error at line 5: index -0\.[59] is out of bounds for a \(size 0\)\n$/);
+  });
+
+  test.skipIf(!HAS_CC)('an empty array has no element to round to in C', () => {
+    const { stdout, stderr } = run(wrap('let a = []\nprint("x")\nprint(a[-0.5])'), { backend: 'c' });
+    expect(stdout).toBe('x\n');
+    expect(stderr).toMatch(/index -0\.5 is out of bounds for a \(size 0\)/);
+  });
+
+  test('continue in an inner loop stays in the inner loop', () => {
+    matchesLLVM('for i = 0, i < 3, i++ {\nfor j = 0, j < 3, j++ {\nif j == 1 {\ncontinue\n}\nprint(i * 10 + j)\n}\nprint("next")\n}');
+  });
+
+  test('text arrays start out empty', () => {
+    matchesLLVM('for i = 0, i < 1, i++ {\nif i == 5 {\nlet z = ["q"]\n}\nlet a = ["x"]\nprint(a[0] + "|")\n}');
+  });
+
+  test('an array literal that reads the array it replaces', () => {
+    expect(output('let a = [1, 2]\na = [5, -a[0]]\nprint(a[1])')).toEqual(['-1']);
+    expect(output('let a = [1, 2]\na = [5, a[0]++]\nprint(a[1])')).toEqual(['1']);
   });
 });

@@ -268,7 +268,7 @@ const Features = () => {
       description: "Advanced backend process that generates Low-Level Virtual Machine Intermediate Representation, the same format Clang and Rust compile to.",
       highlights: [
         "LLVM IR code generation",
-        "Also runs with LLVM's own lli",
+        "The IR also runs with lli",
         "Readable .ll output",
         "Same results as the C backend"
       ],

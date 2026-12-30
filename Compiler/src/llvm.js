@@ -285,7 +285,8 @@ class LLVMGenerator {
   finishFunction() {
     this.emit('}');
     // Not push(...lines), which overflows the stack on long programs.
-    this.functionLines = this.functionLines.concat(this.lines, { code: '', range: null });
+    for (const line of this.lines) this.functionLines.push(line);
+    this.functionLines.push({ code: '', range: null });
     this.lines = [];
   }
 
@@ -568,7 +569,7 @@ class LLVMGenerator {
     const { ptr, type } = this.variable(node.name);
     const index = this.visit(node.index);
     const above = this.op('above', `fcmp ogt double ${index}, -1.000000`);
-    const below = this.op('below', `fcmp olt double ${index}, ${this.doubleLiteral(type.size)}`);
+    const below = this.op('below', `fcmp olt double ${index}, ${this.doubleLiteral(type.size || -1)}`); // no index fits an empty array
     const valid = this.op('valid', `and i1 ${above}, ${below}`);
     const okLabel = this.label('index_ok');
     const failLabel = this.label('index_fail');

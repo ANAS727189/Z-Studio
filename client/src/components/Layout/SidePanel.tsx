@@ -39,7 +39,7 @@ const SidePanel = ({ panel, onPanelChange, hasCompiler, stages, editor, children
         {...(hasCompiler && { role: 'tabpanel', 'aria-labelledby': `side-panel-${panel}` })}
         className={showCompiler
           ? 'h-[28rem] lg:h-auto lg:flex-1 min-h-0'
-          : 'flex flex-col lg:grid lg:grid-rows-2 lg:flex-1 gap-3 sm:gap-6 min-h-0'}
+          : 'flex flex-col lg:grid lg:grid-cols-1 lg:grid-rows-2 lg:flex-1 gap-3 sm:gap-6 min-h-0'}
       >
         {showCompiler
           ? <CompilerView stages={stages} editor={editor} tab={tab} onTabChange={setTab} />

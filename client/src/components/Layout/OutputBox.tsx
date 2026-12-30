@@ -20,6 +20,7 @@ function useFollowEnd(isGrowing: boolean) {
   const box = useRef<HTMLDivElement>(null);
   const isFollowing = useRef(false);
   const lastTop = useRef(0);
+  const lastHeight = useRef(0);
 
   useLayoutEffect(() => {
     if (isGrowing) isFollowing.current = true;
@@ -28,9 +29,11 @@ function useFollowEnd(isGrowing: boolean) {
   const onScroll = () => {
     const { scrollTop, scrollHeight, clientHeight } = box.current!;
     const isAtEnd = scrollHeight - scrollTop - clientHeight < 2;
-    if (scrollTop < lastTop.current) isFollowing.current &&= isAtEnd;
+    // The browser also moves scrollTop itself when the content changes height.
+    if (scrollTop < lastTop.current && scrollHeight === lastHeight.current) isFollowing.current &&= isAtEnd;
     else if (isAtEnd) isFollowing.current = true;
     lastTop.current = scrollTop;
+    lastHeight.current = scrollHeight;
   };
 
   // Smooth scrolling starts so slowly that new output could undo it before onScroll sees it.

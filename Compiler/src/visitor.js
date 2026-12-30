@@ -65,7 +65,7 @@ static inline long long zmm_int(double x) {
 }
 
 static inline int zmm_index(double index, int size, int line, const char *name) {
-    if (index > -1.0 && index < size) return (int)index;
+    if (size > 0 && index > -1.0 && index < size) return (int)index;
     fprintf(stderr, "Runtime error at line %d: index %.10g is out of bounds for %s (size %d)\\n",
             line, index, name, size);
     exit(1);

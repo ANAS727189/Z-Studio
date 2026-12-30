@@ -10,7 +10,7 @@ import {
 import { Badge } from '../ui/badge';
 import { Play, Loader2, Settings, Activity, Square, Zap } from 'lucide-react';
 
-const DOUBLE_CLICK_MS = 250;
+const DOUBLE_CLICK_MS = 500;
 
 interface RunBarProps {
   activeLanguage: string;
@@ -33,15 +33,13 @@ const RunBar = ({ activeLanguage, onLanguageChange, onRun, onStop, isRunning, is
     { value: 'rust', label: 'Rust', color: 'bg-red-500', icon: '🦀' },
     { value: 'go', label: 'Go', color: 'bg-cyan-500', icon: '🔵' }
   ];
-  const ranAt = useRef(0);
+  const clickedAt = useRef(0);
 
   const handleClick = (event: MouseEvent) => {
-    if (!onStop) {
-      ranAt.current = event.timeStamp;
-      onRun();
-    } else if (event.detail !== 2 || event.timeStamp - ranAt.current > DOUBLE_CLICK_MS) {
-      onStop(); // but not on the second half of a double click on Run
-    }
+    // Run turns into Stop and back, so the second half of a double click would undo the first.
+    if (event.detail === 2 && event.timeStamp - clickedAt.current < DOUBLE_CLICK_MS) return;
+    clickedAt.current = event.timeStamp;
+    (onStop ?? onRun)();
   };
 
   const currentLanguage = languages.find(lang => lang.value === activeLanguage);
@@ -103,6 +101,7 @@ const RunBar = ({ activeLanguage, onLanguageChange, onRun, onStop, isRunning, is
           {/* One button for both, so that it keeps the focus when Run becomes Stop. */}
           <Button
             onClick={handleClick}
+            onKeyDown={event => event.repeat && event.preventDefault()} // a held key would flip Run and Stop
             disabled={isRunning && !onStop}
             className={`cursor-pointer bg-gradient-to-r ${onStop
               ? 'from-red-600 to-red-700 hover:from-red-700 hover:to-red-800 hover:shadow-red-500/20'

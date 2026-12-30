@@ -29,33 +29,15 @@ Think of it like an online coding playground, similar to Replit or CodePen, but 
 ## High-Level Overview
 
 ```
-+-------------------+     HTTP/JSON      +-------------------+     exec       +-------------------+
-|                   |  ---------------->  |                   |  ------------>  |                   |
-|   Web IDE         |                     |   Go Server       |                 |   Z-- Compiler    |
-|   (React Client)  | <----------------  |   (Backend API)   | <-------------- |   (Node.js)       |
-|                   |   Response          |                   |   C/LLVM IR     |                   |
-+-------------------+                     +-------------------+                 +-------------------+
-        |                                                                              |
-        |                                                                              |
-        |                              +-------------------+                          |
-        |                              |                   |                          |
-        |                              |   Judge0 API      |<-------------------------|
-        |                              |   (Multi-lang)    |    Other languages
-        |                              |                   |
-        |                              +-------------------+
-        |                                      
-        |                                      
-        v                                      
-+-------------------+                          
-|                   |                          
-|   Browser         |                          
-|   (User writes     |                          
-|    code here)     |                          
-|                   |                          
-+-------------------+                          
+Browser (React + Monaco)
+  |
+  |-- Z-- program ------> Z-- compiler + WebAssembly, in a web worker
+  |                       (nothing is sent to a server)
+  |
+  |-- other languages --> Go server --> Judge0 API
 ```
 
-**Simple explanation:** The user types Z-- code in the browser. The browser sends it to the Go server. The Go server runs the compiler, gets the result, and sends it back.
+**Simple explanation:** The compiler is plain JavaScript, so the browser compiles and runs Z-- programs itself. The Go server passes the other languages on to Judge0. It can also compile and run Z-- with `lli`, but the web IDE no longer uses that.
 
 ---
 
@@ -326,7 +308,7 @@ LetNode
 - Printing, input, joining strings and run time errors are JavaScript functions in `wasm-runtime.js`
 
 Where WebAssembly differs from LLVM:
-- Browsers give a program less stack, so it can recurse about 8,000 calls deep in Chrome. With `lli` it is hundreds of thousands
+- Browsers give a program less stack, so it can recurse about 5,000 to 8,000 calls deep in Chrome. With `lli` it is hundreds of thousands
 - Long strings are limited to 64 MB each, and to 512 MB of copying in one run. After that the program stops with "out of memory"
 - An index that is not a number is always shown as `nan`. LLVM shows `nan` or `-nan`, depending on how it optimised the program
 
@@ -408,99 +390,18 @@ Z Studio generates C, LLVM IR and WebAssembly:
 
 ### When You Run Z-- Code in the Web IDE
 
-```
-[1] USER TYPES CODE
-    Browser: User writes Z-- in Monaco Editor
-    
-[2] CLICK RUN
-    Browser sends POST request:
-    POST /api/zlang/compile
-    Body: { "code": "start\n  let x = 5\n  print(x)\nend", "stdin": "" }
-    
-[3] SERVER RECEIVES
-    Go server at server/src/controllers/zlang.controllers.go:
-    - Reads JSON body
-    - Validates the code (schema check)
-    - Calls ZLangService.Run()
-    
-[4] TEMP SETUP
-    ZLangService (server/src/services/zlang.service.go):
-    - Creates temporary directory: /tmp/zlang-abc123/
-    - Writes code to: /tmp/zlang-abc123/input.z--
-    - Sets output path: /tmp/zlang-abc123/output
-    
-[5] COMPILATION (Node.js)
-    Runs: node compilerPath /tmp/zlang-abc123/input.z-- /tmp/zlang-abc123/output
-    
-    Inside the compiler (Compiler/src/index.js):
-    
-    a) LEXER:
-       - Reads input.z--
-       - Produces tokens
-       - Example tokens: [START, LET, IDENT("x"), EQ, NUMBER(5), PRINT, ...]
-    
-    b) PARSER:
-       - Takes tokens
-       - Produces AST
-       - Example AST:
-         ProgramNode [
-           LetNode("x", NumberNode(5)),
-           PrintNode(VarNode("x"))
-         ]
-    
-    c) CODE GENERATION (parallel):
-       
-       C Generator (visitor.js):
-       - Walks AST
-       - Produces:
-         #include <stdio.h>
-         double x;
-         int main() {
-           x = 5;
-           printf("%.2f\n", x);
-           return 0;
-         }
-       
-       LLVM Generator (llvm.js):
-       - Walks AST
-       - Produces:
-         declare i32 @printf(...)
-         @x = global double 0.000000
-         define i32 @main() {
-         entry:
-           store double 5.000000, double* @x
-           call i32 @printf(...)
-           ret i32 0
-         }
-    
-    d) WRITE FILES:
-       - output.c (C code)
-       - output.ll (LLVM IR)
-    
-[6] EXECUTION
-    ZLangService finds `lli` (LLVM interpreter) in system PATH
-    Runs: lli /tmp/zlang-abc123/output.ll
-    
-    lli:
-    - Reads the .ll file
-    - Executes the instructions
-    - Produces: 5 (the printed output)
+1. You press **Run**. The page hands your code and the Standard Input text to a web worker.
+2. The worker calls `compileToWasm()`: lexer, parser, analyzer, then the WebAssembly generator. Mistakes come back as messages with line numbers.
+3. `runWasm()` runs the module. Output is sent to the page while the program is still running.
+4. **Stop**, or 60 seconds, ends the worker, and with it the program.
 
-[7] CLEANUP
-    - Deletes temp directory
-    - Returns output to server
-    
-[8] SERVER RESPONDS
-    Go server sends JSON response:
-    {
-      "success": true,
-      "programOutput": "5\n",
-      "time": 0.02
-    }
-    
-[9] BROWSER DISPLAYS
-    User sees "5" in the output console
-```
+### When You Run Another Language
+
+The page sends the code to `POST /api/judge0/compile`. The Go server adds the API key, passes it to Judge0 and returns the result.
+
+### The Server's Own Z-- Endpoint
+
+`POST /api/zlang/compile` takes `{ "code": "...", "stdin": "..." }`. The server runs the compiler with Node.js in a temporary directory, runs the `.ll` file with `lli` under time, memory and output limits, and returns `{ "success": true, "programOutput": "5\n", "time": 0.02 }`.
 
 ---
 
@@ -598,15 +499,10 @@ Z-Studio/
 
 ## Summary
 
-Z Studio is a classic three-tier application:
+Z Studio has three parts:
 
-1. **Presentation Tier:** React SPA providing the IDE experience
-2. **Application Tier:** Go server handling requests and orchestration
-3. **Processing Tier:** Node.js compiler translating Z-- to C, LLVM IR and WebAssembly
+1. **Client:** the React editor, which also compiles and runs Z-- in the browser
+2. **Server:** a Go API that runs the other languages through Judge0
+3. **Compiler:** plain JavaScript, built from scratch, that turns Z-- into C, LLVM IR and WebAssembly
 
-The unique aspect is the **compiler** - it's not using an existing language toolchain but built from scratch to understand Z-- syntax and generate optimized output via LLVM.
-
-This architecture cleanly separates concerns:
-- The frontend doesn't need to know how compilation works
-- The backend doesn't need to know Z-- syntax
-- The compiler focuses solely on translation
+The compiler has no dependencies and uses no browser or Node.js APIs except in its command line, so the same code runs in both.

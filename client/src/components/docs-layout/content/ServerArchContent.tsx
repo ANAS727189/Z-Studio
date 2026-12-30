@@ -5,7 +5,7 @@ export const ServerArchContent = () => (
       <h3 className="text-xl font-semibold text-white mb-4">Overview</h3>
       <p className="text-gray-300 mb-4">
         The editor uses the server for every language except Z--, which runs in your browser. The server passes
-        those programs to Judge0. It can also compile and run Z-- for other clients, with a limit of 10 seconds,
+        programs in those languages to Judge0. It can also compile and run Z-- for other clients, with a limit of 10 seconds,
         512 MB of memory and 1 MB of output.
       </p>
       <img src="/server-structure.png" alt="Server Architecture" />

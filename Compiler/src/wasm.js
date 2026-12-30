@@ -686,7 +686,7 @@ class WasmGenerator {
     this.pushNumber(-1);
     this.emit(OP.f64_gt);
     this.getLocal(index);
-    this.pushNumber(type.size);
+    this.pushNumber(type.size || -1); // -0.5 rounds to 0, which an empty array does not have
     this.emit(OP.f64_lt, OP.i32_and, OP.i32_eqz);
     this.open(OP.if);
     this.pushPlace({ name: node.name, size: type.size });

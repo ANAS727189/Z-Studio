@@ -21,7 +21,7 @@ const LOAD_LIMIT_MS = 20_000;
 const UPDATE_MS = 100;
 
 const TIMED_OUT = 'Stopped after 60 seconds. Is there a loop that never ends?';
-const NOT_LOADED = "Couldn't load the part that runs Z--. Check your connection, then try again or reload the page.";
+const NOT_LOADED = "Couldn't load the part that runs Z--. Check your connection, then reload the page.";
 const CRASHED = 'The program crashed. It may have used too much memory.';
 
 // Inline, so that a new worker needs no network. Otherwise Run would fail offline after a Stop.

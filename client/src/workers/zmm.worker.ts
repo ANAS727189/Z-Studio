@@ -4,6 +4,7 @@ import type { FromWorker, ToWorker } from '../utils/runInBrowser';
 import { createOutputStream } from '../utils/outputStream';
 
 const NO_WEBASSEMBLY = 'Z-- programs need WebAssembly, which this browser does not have or has turned off. Updating it may help.';
+const CANNOT_LOAD = 'This program is too large for your browser, or your browser is too old to run Z-- programs.';
 const FAILED = 'Something went wrong while running the program. Please try again.';
 
 const send = (message: FromWorker) => postMessage(message);
@@ -35,8 +36,8 @@ onmessage = ({ data }: MessageEvent<ToWorker>) => {
     send({ type: 'end', ...run(data) });
   } catch (error) {
     console.error(error);
-    const isTooOld = error instanceof WebAssembly.CompileError;
-    send({ type: 'end', error: isTooOld ? NO_WEBASSEMBLY : FAILED, seconds: null });
+    const isRefused = error instanceof WebAssembly.CompileError;
+    send({ type: 'end', error: isRefused ? CANNOT_LOAD : FAILED, seconds: null });
   }
 };
 
