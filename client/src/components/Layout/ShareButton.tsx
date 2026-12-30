@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Check, Share2 } from 'lucide-react';
+import { Button } from '../ui/button';
 import { Dialog } from '../ui/dialog';
 import { encodeShare, type SharedCode } from '../../utils/share';
 
@@ -69,20 +70,19 @@ const ShareButton = ({ language, code, input, onNotice }: ShareButtonProps) => {
 
   return (
     <div className="relative">
-      <button
-        type="button"
+      <Button
         onClick={handleShare}
         aria-label={isCopied ? 'Link copied' : 'Share'}
         title="Copy a link to this code and input"
-        className="flex cursor-pointer items-center gap-2 rounded-lg p-2 text-sm text-gray-300 transition-colors hover:bg-[#1a1a24] hover:text-white"
+        className="px-2.5"
       >
-        {isCopied ? <Check className="h-4 w-4 text-green-400" /> : <Share2 className="h-4 w-4" />}
+        {isCopied ? <Check className="text-mint" /> : <Share2 />}
         <span className="hidden sm:inline">{isCopied ? 'Link copied' : 'Share'}</span>
-      </button>
+      </Button>
       <span
         role="status"
         className={isCopied
-          ? 'absolute right-0 top-full mt-1 whitespace-nowrap rounded-md border border-[#2a2a34] bg-[#1a1a24] px-2 py-1 text-xs text-gray-200 sm:sr-only'
+          ? 'absolute right-0 top-full mt-1 whitespace-nowrap rounded-full border border-line bg-raised px-3 py-1 text-xs text-snow sm:sr-only'
           : 'sr-only'}
       >
         {isCopied && 'Link copied'}
@@ -100,10 +100,10 @@ const ShareButton = ({ language, code, input, onNotice }: ShareButtonProps) => {
               aria-label="Link"
               value={linkToSelect}
               onFocus={e => e.target.select()}
-              className="w-full rounded-lg border border-[#2a2a34] bg-[#0a0a0f] px-3 py-2 font-mono text-xs text-gray-200 outline-none focus:border-purple-500"
+              className="w-full rounded-xl bg-deep px-3 py-2 font-mono text-base text-snow focus-visible:outline-2 focus-visible:outline-azure sm:text-sm"
             />
             {linkToSelect.length > LONG_LINK && (
-              <p className="mt-2 text-xs text-gray-400">
+              <p className="mt-2 text-sm text-soft">
                 It is {linkToSelect.length.toLocaleString('en')} characters long. Some apps may cut it off.
               </p>
             )}

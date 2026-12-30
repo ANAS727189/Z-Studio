@@ -7,23 +7,11 @@ import { goTo, useProblems, type CodeLocation, type EditorInstance } from '../..
 import type { Diagnostic } from '@compiler/compile.js';
 import type { WorkspaceFile } from '../../utils/workspace';
 import { Card, CardContent, CardHeader } from "../ui/card";
-import { Badge } from "../ui/badge";
 import { Button } from "../ui/button";
 import type { editor as MonacoEditor } from 'monaco-editor';
-import { 
-  Code2, 
-  Loader2, 
-  Maximize2, 
-  Minimize2,
-  FileText,
-  FolderOpen,
-  Zap,
-  Activity,
-  CheckCircle2,
-  AlertCircle,
-  X
-} from "lucide-react";
+import { AlertCircle, CheckCircle2, FolderOpen, Loader2, Maximize2, Minimize2, X } from "lucide-react";
 import {
+  zStudioTheme,
   draculaTheme,
   githubDarkTheme,
   githubLightTheme,
@@ -116,17 +104,6 @@ const CodeEditorBox: React.FC<CodeEditorBoxProps> = ({
     'go': 'go'
   }), []);
 
-  const languageLabels = useMemo(() => ({
-    'cpp': 'C++',
-    'c': 'C',
-    'zmm': 'Z--',
-    'java': 'Java',
-    'python': 'Python',
-    'javascript': 'JavaScript',
-    'rust': 'Rust',
-    'go': 'Go'
-  }), []);
-
   const getMonacoLanguage = useCallback((lang: string): string => {
     return langMap[lang as keyof typeof langMap] || 'javascript';
   }, [langMap]);
@@ -145,6 +122,7 @@ const CodeEditorBox: React.FC<CodeEditorBoxProps> = ({
   const handleEditorWillMount: BeforeMount = (monaco) => {
     registerZmmLanguage(monaco);
     const themes = {
+      'z-studio': zStudioTheme,
       'dracula': draculaTheme,
       'github-dark': githubDarkTheme,
       'github-light': githubLightTheme,
@@ -161,6 +139,8 @@ const CodeEditorBox: React.FC<CodeEditorBoxProps> = ({
   const handleEditorDidMount: OnMount = (editor, monaco) => {
     setInstance({ editor, monaco });
     onEditorMount(editor);
+    // Widths measured before the font arrives would put the cursor in the wrong place.
+    document.fonts.load('1em Recursive').then(() => monaco.editor.remeasureFonts());
     const showPosition = () => {
       const position = editor.getPosition();
       setCurrentLine(position?.lineNumber ?? 1);
@@ -214,7 +194,7 @@ const CodeEditorBox: React.FC<CodeEditorBoxProps> = ({
         onBlur={finishRename}
         onClick={event => event.stopPropagation()}
         autoFocus
-        className={`bg-transparent border-none outline-none text-gray-200 ${className}`}
+        className={`min-w-0 rounded-sm bg-deep px-1 text-snow outline-2 outline-azure ${className}`}
       />
     ) : (
       <button
@@ -223,7 +203,7 @@ const CodeEditorBox: React.FC<CodeEditorBoxProps> = ({
         title="Double-click or press F2 to rename"
         onDoubleClick={() => setRename({ file, value: file, place })}
         onKeyDown={event => event.key === 'F2' && setRename({ file, value: file, place })}
-        className={`text-left text-gray-200 cursor-pointer rounded-sm focus-visible:outline-2 focus-visible:outline-purple-400 ${className}`}
+        className={`truncate text-left cursor-pointer rounded-sm focus-visible:outline-2 focus-visible:outline-azure ${className}`}
       >
         {file}
       </button>
@@ -237,7 +217,10 @@ const CodeEditorBox: React.FC<CodeEditorBoxProps> = ({
     fixedOverflowWidgets: true, // or the card cuts off messages on the first lines
     wordWrap: wordWrap ? 'on' as const : 'off' as const,
     lineNumbers: lineNumbers ? 'on' as const : 'off' as const,
-    glyphMargin: true,
+    glyphMargin: false,
+    overviewRulerBorder: false,
+    hideCursorInOverviewRuler: true, // it looks like one more problem
+    renderFinalNewline: 'on' as const,
     folding: true,
     lineNumbersMinChars: 3,
     scrollbar: {
@@ -256,7 +239,7 @@ const CodeEditorBox: React.FC<CodeEditorBoxProps> = ({
     tabCompletion: 'on' as const,
     wordBasedSuggestions: 'currentDocument' as const,
     theme: theme,
-    padding: { top: 20, bottom: 56 } /* clears the status bar */,
+    padding: { top: 12, bottom: 12 },
     cursorBlinking: 'smooth' as const,
     cursorSmoothCaretAnimation: 'on' as const,
     smoothScrolling: true,
@@ -270,8 +253,9 @@ const CodeEditorBox: React.FC<CodeEditorBoxProps> = ({
     },
     renderWhitespace: 'selection' as const,
     renderControlCharacters: true,
-    fontLigatures: true,
-    fontFamily: 'JetBrains Mono, Fira Code, SF Mono, Monaco, Inconsolata, "Roboto Mono", source-code-pro, Menlo, Monaco, Consolas, "Courier New", monospace',
+    fontLigatures: false,
+    fontFamily: 'Recursive, ui-monospace, monospace',
+    fontVariations: "'MONO' 1, 'CASL' 0.6",
     matchBrackets: 'always' as const,
     autoClosingBrackets: 'always' as const,
     autoClosingQuotes: 'always' as const,
@@ -298,197 +282,107 @@ const CodeEditorBox: React.FC<CodeEditorBoxProps> = ({
     useTabStops: true,
   }), [fontSize, showMinimap, wordWrap, lineNumbers, theme]);
 
+  const closeButton = (file: string) => (
+    <button
+      type="button"
+      aria-label={`Close ${file}`}
+      onClick={event => handleClose(event, file)}
+      className="shrink-0 cursor-pointer rounded-full p-1 text-soft hover:text-coral focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-azure"
+    >
+      <X className="size-3.5" />
+    </button>
+  );
+
   return (
-    <Card className={`h-full bg-[#0a0a0f] border-[#1a1a24] shadow-2xl overflow-hidden transition-all duration-200 ${isFullscreen ? 'fixed inset-0 z-50' : ''}`}>
-      <CardHeader className="bg-gradient-to-r from-[#0f0f17] to-[#1a1a24] border-b border-[#1a1a24] pb-0">
-        <div className="flex items-center justify-between py-2">
-          <div className="flex items-center space-x-1 sm:space-x-3">
-            <div className="flex items-center space-x-1 sm:space-x-2">
-              <Code2 className="w-4 h-4 sm:w-5 sm:h-5 text-purple-400" />
-              <h3 className="text-sm sm:text-lg font-semibold text-gray-100 tracking-tight">Z Studio Editor</h3>
+    <Card className={isFullscreen ? 'fixed inset-0 z-50 rounded-none' : 'h-full'}>
+      <CardHeader className="h-13 pl-2">
+        <div
+          ref={tabsRef} role="group" aria-label="Files" {...finishRenameAfterClick}
+          className="flex h-full min-w-0 items-start gap-1 overflow-x-auto overflow-y-hidden pt-2.5 [scrollbar-color:var(--color-line)_transparent] [scrollbar-width:thin]"
+        >
+          {/* Keyed by position, so that a renamed tab keeps its elements and the focus. */}
+          {Object.keys(files).map((file, i) => (
+            <div
+              key={i}
+              data-active={activeFile === file || undefined}
+              className={`flex h-8 shrink-0 items-center gap-1 rounded-full pl-3 pr-1.5 text-sm cursor-pointer transition-colors ${activeFile === file ? 'bg-line text-snow' : 'text-soft hover:text-snow'}`}
+              onClick={() => setActiveFile(file)}
+            >
+              {fileName(file, 'tab', 'max-w-48')}
+              {activeFile === file && files[file].code !== files[file].savedCode && <div role="img" aria-label="Not saved" className="ml-1 size-2 rounded-full bg-amber" />}
+              {closeButton(file)}
             </div>
-            <div className="flex items-center space-x-1 sm:flex">
-              <div className="w-3 h-3 rounded-full bg-red-400 hover:bg-red-300 cursor-pointer transition-colors"></div>
-              <div className="w-3 h-3 rounded-full bg-yellow-400 hover:bg-yellow-300 cursor-pointer transition-colors"></div>
-              <div className="w-3 h-3 rounded-full bg-green-400 hover:bg-green-300 cursor-pointer transition-colors"></div>
-            </div>
-          </div>
-          <div className="flex items-center space-x-2 sm:space-x-3">
-            <Badge variant="outline" className="bg-purple-900/20 text-purple-400 border-purple-400/30 font-mono text-xs sm:text-sm px-2 sm:px-3 py-1">
-              <span className="sm:hidden">{activeLanguage.toUpperCase()}</span>
-              <span className="hidden sm:inline">{languageLabels[activeLanguage as keyof typeof languageLabels] || activeLanguage.toUpperCase()}</span>
-            </Badge>
-            <div className="flex items-center space-x-1 sm:flex">
-              <Activity className="w-4 h-4 text-green-400" />
-              <span className="text-xs text-green-400">Ready</span>
-            </div>
-            {!instance && (
-              <Loader2 className="w-3 h-3 sm:w-4 sm:h-4 text-purple-400 animate-spin" />
-            )}
-          </div>
+          ))}
+          <Button size="icon" aria-label="New file" onClick={onAddFile} className="focus-visible:-outline-offset-2">
+            <span className="text-2xl leading-none">+</span>
+          </Button>
         </div>
-        <div className="flex min-w-0 items-center justify-between border-b border-[#1a1a24] pb-0">
-          <div ref={tabsRef} role="group" aria-label="Files" {...finishRenameAfterClick} className="flex min-w-0 items-center overflow-x-auto">
-            {/* Keyed by position, so that a renamed tab keeps its elements and the focus. */}
-            {Object.keys(files).map((file, i) => (
-              <div
-                key={i}
-                data-active={activeFile === file || undefined}
-                className={`flex shrink-0 items-center px-2 sm:px-4 py-2 rounded-t-lg cursor-pointer ${activeFile === file ? 'bg-[#1a1a24] border-b-2 border-purple-500' : 'bg-[#0f0f17] hover:bg-[#141421]'}`}
-                onClick={() => setActiveFile(file)}
-              >
-                <FileText className="w-3 h-3 sm:w-4 sm:h-4 text-gray-400 mr-1 sm:mr-2" />
-                {fileName(file, 'tab', 'text-xs sm:text-sm')}
-                {activeFile === file && files[file].code !== files[file].savedCode && <div role="img" aria-label="Not saved" className="w-2 h-2 bg-purple-400 rounded-full ml-1 sm:ml-2"></div>}
-                <button
-                  type="button"
-                  aria-label={`Close ${file}`}
-                  onClick={event => handleClose(event, file)}
-                  className="text-gray-400 hover:text-red-400 ml-1 sm:ml-2 cursor-pointer rounded-sm focus-visible:outline-2 focus-visible:outline-purple-400"
-                >
-                  <X className="w-3 h-3 sm:w-4 sm:h-4" />
-                </button>
-              </div>
-            ))}
-            <button
-              type="button"
-              aria-label="New file"
-              className="flex items-center px-2 sm:px-4 py-2 text-gray-500 hover:text-gray-300 cursor-pointer transition-colors rounded-sm focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-purple-400"
-              onClick={onAddFile}
-            >
-              <span className="text-2xl">+</span>
-            </button>
-          </div>
-          <div className="flex items-center space-x-1">
-            <Button 
-              variant="ghost" 
-              size="sm" 
-              onClick={() => setShowExplorer(!showExplorer)}
-              aria-expanded={showExplorer}
-              className={`h-6 sm:h-8 px-2 sm:px-3 text-xs cursor-pointer hover:bg-[#1a1a24] transition-colors ${showExplorer ? 'text-purple-400 bg-[#1a1a24]' : 'text-gray-400 hover:text-gray-200'} hidden sm:flex`}
-            >
-              <FolderOpen className="w-3 h-3 mr-1" />
-              Explorer
-            </Button>
-            <Button 
-              variant="ghost" 
-              size="sm" 
-              onClick={() => setIsFullscreen(!isFullscreen)}
-              aria-label={isFullscreen ? 'Exit full screen' : 'Full screen'}
-              className="h-6 sm:h-8 px-2 sm:px-3 text-xs text-gray-400 cursor-pointer hover:text-gray-200 hover:bg-[#1a1a24] transition-colors"
-            >
-              {isFullscreen ? <Minimize2 className="w-3 h-3" /> : <Maximize2 className="w-3 h-3" />}
-            </Button>
-          </div>
+        <div className="flex items-center">
+          <Button
+            size="sm"
+            onClick={() => setShowExplorer(!showExplorer)}
+            aria-expanded={showExplorer}
+            className={`hidden sm:flex ${showExplorer ? 'text-azure' : ''}`}
+          >
+            <FolderOpen />
+            Explorer
+          </Button>
+          <Button size="icon" onClick={() => setIsFullscreen(!isFullscreen)} aria-label={isFullscreen ? 'Exit full screen' : 'Full screen'}>
+            {isFullscreen ? <Minimize2 /> : <Maximize2 />}
+          </Button>
         </div>
       </CardHeader>
-      <CardContent className="p-0 h-full relative">
-        <div className="flex h-full">
-          {showExplorer && (
-            <div className="w-64 bg-[#0f0f17] border-r border-[#1a1a24] p-4 hidden sm:block">
-              <div className="flex items-center justify-between mb-4">
-                <h4 className="text-sm font-medium text-gray-200">Explorer</h4>
-                <Button 
-                  variant="ghost" 
-                  size="sm" 
-                  onClick={() => setShowExplorer(false)}
-                  aria-label="Close explorer"
-                  className="h-6 w-6 p-0 text-gray-400 hover:text-gray-200"
-                >
-                  <X className="w-3 h-3" />
-                </Button>
-              </div>
-              <div className="space-y-2" {...finishRenameAfterClick}>
-                <div className="flex items-center space-x-2 p-2 rounded hover:bg-[#1a1a24] cursor-pointer">
-                  <FolderOpen className="w-4 h-4 text-blue-400" />
-                  <span className="text-sm text-gray-300">src</span>
-                </div>
-                {Object.keys(files).map((file, i) => (
-                  <div
-                    key={i}
-                    className={`flex items-center space-x-2 p-2 pl-6 rounded ${activeFile === file ? 'bg-[#1a1a24] border-l-2 border-purple-500' : 'hover:bg-[#1a1a24]'} cursor-pointer`}
-                    onClick={() => setActiveFile(file)}
-                  >
-                    <FileText className="w-4 h-4 text-purple-400" />
-                    {fileName(file, 'explorer', 'text-sm flex-1')}
-                    <button
-                      type="button"
-                      aria-label={`Close ${file}`}
-                      onClick={event => handleClose(event, file)}
-                      className="text-gray-400 hover:text-red-400 cursor-pointer rounded-sm focus-visible:outline-2 focus-visible:outline-purple-400"
-                    >
-                      <X className="w-4 h-4" />
-                    </button>
-                  </div>
-                ))}
-              </div>
+      <CardContent className="relative flex pb-8">
+        {showExplorer && (
+          <div className="hidden w-56 shrink-0 overflow-y-auto border-r border-line p-2 sm:block">
+            <div className="mb-1 flex items-center justify-between pl-3">
+              <h4 className="text-sm font-semibold">Explorer</h4>
+              <Button size="icon" onClick={() => setShowExplorer(false)} aria-label="Close explorer"><X /></Button>
             </div>
-          )}
-          <div className="flex-1 flex flex-col min-h-0">
-            <div className="flex-1 overflow-hidden">
-              <Editor
-                height="100%"
-                className="scroll-mt-20" // stay clear of the navbar when scrolled to
-                path={modelPath(activeFile)} // one undo history per file
-                language={getMonacoLanguage(activeLanguage)}
-                theme={theme}
-                value={files[activeFile]?.code}
-                onChange={onChange}
-                beforeMount={handleEditorWillMount}
-                onMount={handleEditorDidMount}
-                loading={
-                  <div className="flex items-center justify-center h-full bg-[#0a0a0f]">
-                    <div className="text-center">
-                      <Loader2 className="w-8 h-8 text-purple-400 animate-spin mx-auto mb-4" />
-                      <p className="text-gray-400 text-sm">Loading Z Studio Editor...</p>
-                      <div className="flex items-center justify-center space-x-2 mt-2">
-                        <Zap className="w-4 h-4 text-cyan-400" />
-                        <span className="text-xs text-gray-500">Powered by Z Studio</span>
-                      </div>
-                    </div>
-                  </div>
-                }
-                options={editorOptions}
-              />
+            <div {...finishRenameAfterClick}>
+              {Object.keys(files).map((file, i) => (
+                <div
+                  key={i}
+                  className={`flex h-8 items-center gap-1 rounded-full pl-3 pr-1.5 text-sm cursor-pointer transition-colors ${activeFile === file ? 'bg-line text-snow' : 'text-soft hover:text-snow'}`}
+                  onClick={() => setActiveFile(file)}
+                >
+                  {fileName(file, 'explorer', 'min-w-0 flex-1')}
+                  {closeButton(file)}
+                </div>
+              ))}
             </div>
           </div>
+        )}
+        <div className="min-w-0 flex-1">
+          <Editor
+            height="100%"
+            className="scroll-mt-20" // stay clear of the navbar when scrolled to
+            path={modelPath(activeFile)} // one undo history per file
+            language={getMonacoLanguage(activeLanguage)}
+            theme={theme}
+            value={files[activeFile]?.code}
+            onChange={onChange}
+            beforeMount={handleEditorWillMount}
+            onMount={handleEditorDidMount}
+            loading={<Loader2 aria-label="Loading the editor" className="size-6 animate-spin text-azure" />}
+            options={editorOptions}
+          />
         </div>
-        <div className="absolute bottom-0 left-0 right-0 bg-[#0f0f17] border-t border-[#1a1a24] px-2 sm:px-4 py-2 z-10">
-          <div className="flex items-center justify-between text-xs">
-            <div className="flex items-center space-x-2 sm:space-x-6">
-              {problems.length > 0 ? (
-                <button
-                  type="button"
-                  onClick={goToNextProblem}
-                  title="Go to next problem (F8)"
-                  className="flex items-center space-x-1 sm:space-x-2 whitespace-nowrap cursor-pointer rounded-sm text-red-400 hover:text-red-300 focus-visible:outline-2 focus-visible:outline-purple-400"
-                >
-                  <AlertCircle className="w-3 h-3" />
-                  <span>{problems.length} {problems.length === 1 ? 'problem' : 'problems'}</span>
-                </button>
-              ) : (
-                <div className="flex items-center space-x-1 sm:space-x-2">
-                  <CheckCircle2 className="w-3 h-3 text-green-400" />
-                  <span className="text-gray-400">Ready</span>
-                </div>
-              )}
-              <div className="flex items-center space-x-2 sm:space-x-4">
-                <span className="text-gray-400">Ln {currentLine}, Col {currentColumn}</span>
-                <span className="text-gray-400 hidden sm:inline">UTF-8</span>
-                <span className="text-purple-400 font-medium">{getMonacoLanguage(activeLanguage).toUpperCase()}</span>
-              </div>
-            </div>
-            <div className="flex items-center space-x-2 sm:space-x-6">
-              <div className="hidden sm:flex items-center sm:space-x-4">
-                <span className="text-gray-400">Spaces: 2</span>
-                <span className="text-gray-400">Tab Size: 2</span>
-              </div>
-              <div className="flex items-center space-x-2">
-                <div className="w-2 h-2 bg-green-400 rounded-full"></div>
-                <span className="text-green-400">Z Studio</span>
-              </div>
-            </div>
-          </div>
+        <div className="absolute inset-x-0 bottom-0 flex h-8 items-center justify-between border-t border-line px-4 text-xs text-soft [&_svg]:size-3.5">
+          {problems.length > 0 ? (
+            <button
+              type="button"
+              onClick={goToNextProblem}
+              title="Go to next problem (F8)"
+              className="flex cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-sm text-coral hover:text-snow focus-visible:outline-2 focus-visible:outline-azure"
+            >
+              <AlertCircle />
+              {problems.length} {problems.length === 1 ? 'problem' : 'problems'}
+            </button>
+          ) : (
+            <span className="flex items-center gap-1.5"><CheckCircle2 className="text-mint" />Ready</span>
+          )}
+          <span>Ln {currentLine}, Col {currentColumn}</span>
         </div>
       </CardContent>
     </Card>

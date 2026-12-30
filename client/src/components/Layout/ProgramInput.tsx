@@ -73,14 +73,14 @@ const ProgramInput = ({ isNeeded, onSend }: ProgramInputProps) => {
         autoCapitalize="off"
         autoCorrect="off"
         spellCheck={false}
-        className="flex-1 min-w-0 scroll-mb-16 bg-transparent border-b border-amber-300/60 text-base sm:text-sm text-gray-100 placeholder-gray-400 outline-none focus:border-amber-300"
+        className="flex-1 min-w-0 scroll-mb-16 bg-transparent border-b border-line text-base sm:text-sm text-snow placeholder:text-soft max-sm:placeholder:text-xs outline-none focus:border-azure"
       />
       <button
         type="button"
         onClick={() => send(true)}
         disabled={!isNeeded}
         title="Tell the program there is no more input (Ctrl+D)"
-        className="shrink-0 cursor-pointer rounded border border-[#3a3a4a] px-2 py-1 font-sans text-xs text-gray-300 hover:bg-[#2a2a34] hover:text-gray-100 focus-visible:outline-2 focus-visible:outline-purple-400 disabled:cursor-default disabled:opacity-50"
+        className="shrink-0 cursor-pointer rounded-full border border-line px-3 py-1 font-sans text-xs text-snow hover:bg-line focus-visible:outline-2 focus-visible:outline-azure disabled:cursor-default disabled:bg-transparent disabled:text-dim"
       >
         End input
       </button>

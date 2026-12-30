@@ -7,7 +7,7 @@ interface TabListProps<Id extends string> {
   controls: string; // id of the panel. Each tab gets the id `${controls}-${tab}`.
   onChange: (id: Id) => void;
   className: string;
-  tabClassName: (active: boolean) => string;
+  tabClassName: string;
 }
 
 function TabList<Id extends string>({ label, tabs, active, controls, onChange, className, tabClassName }: TabListProps<Id>) {
@@ -27,7 +27,7 @@ function TabList<Id extends string>({ label, tabs, active, controls, onChange, c
           key={tab.id} id={`${controls}-${tab.id}`} type="button" role="tab"
           aria-selected={tab.id === active} aria-controls={controls} tabIndex={tab.id === active ? 0 : -1}
           onClick={() => onChange(tab.id)}
-          className={`cursor-pointer transition-colors outline-none focus-visible:text-purple-300 ${tabClassName(tab.id === active)}`}
+          className={`shrink-0 cursor-pointer whitespace-nowrap rounded-full text-sm transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-azure ${tab.id === active ? 'bg-line text-snow' : 'text-soft hover:text-snow'} ${tabClassName}`}
         >
           {tab.label}
         </button>

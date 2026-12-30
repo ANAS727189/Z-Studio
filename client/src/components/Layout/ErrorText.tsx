@@ -20,7 +20,7 @@ const ErrorText = ({ text, onGoTo }: ErrorTextProps) => {
         key={i}
         type="button"
         onClick={() => onGoTo({ line, column })}
-        className="cursor-pointer rounded-sm text-purple-300 underline underline-offset-2 hover:text-purple-200 focus-visible:outline-2 focus-visible:outline-purple-400"
+        className="cursor-pointer rounded-sm text-azure underline underline-offset-2 hover:text-snow focus-visible:outline-2 focus-visible:outline-azure"
       >
         {part}
       </button>

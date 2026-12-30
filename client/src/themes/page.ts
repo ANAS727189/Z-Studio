@@ -1,3 +1,4 @@
+import zStudioTheme from './z-studio.json';
 import draculaTheme from './dracula.json';
 import githubDarkTheme from './github-dark.json';
 import githubLightTheme from './github-light.json';
@@ -8,6 +9,7 @@ import nightOwlTheme from './night-owl.json';
 
 
 export {
+    zStudioTheme,
     draculaTheme,
     githubDarkTheme,
     githubLightTheme,
