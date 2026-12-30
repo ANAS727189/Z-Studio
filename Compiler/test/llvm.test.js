@@ -23,7 +23,7 @@ describe('LLVMGenerator', () => {
     `);
 
     expect(ir).toContain('declare i32 @printf(i8*, ...)');
-    expect(ir).toContain('@x = global double 0.000000');
+    expect(ir).toContain('@var.x = global double 0.000000');
     expect(ir).toContain('define i32 @main()');
     expect(ir).toContain('fadd double 5.000000, 7.000000');
     expect(ir).toContain('call i32 (i8*, ...) @printf');
@@ -41,8 +41,8 @@ describe('LLVMGenerator', () => {
       end
     `);
 
-    expect(ir).toContain('define double @inc(double %arg.a)');
+    expect(ir).toContain('define double @fn.inc(double %arg.a)');
     expect(ir).toContain('ret double %addtmp');
-    expect(ir).toContain('call double @inc(double 2.000000)');
+    expect(ir).toContain('call double @fn.inc(double 2.000000)');
   });
 });
