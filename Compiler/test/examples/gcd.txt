@@ -1,0 +1,5 @@
+1071 % 462 = 147
+462 % 147 = 21
+147 % 21 = 0
+Greatest common divisor: 21
+Least common multiple: 23562

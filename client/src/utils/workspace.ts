@@ -28,6 +28,9 @@ interface Stored {
 
 const STORAGE_KEY = 'z-studio:editor';
 
+// The files as this browser tab last read or wrote them, to tell its own changes from another tab's.
+let synced: Workspace['files'] = {};
+
 const DEFAULT_SETTINGS: EditorSettings = {
   theme: 'dracula',
   fontSize: 14,
@@ -42,16 +45,35 @@ export function newFile(language: LanguageKey): WorkspaceFile {
   return { code, savedCode: code, language };
 }
 
-export function uniqueFileName(language: LanguageKey, files: Workspace['files']): string {
+export function uniqueFileName(language: LanguageKey, files: object, base = 'main'): string {
   const { extension } = LANGUAGES[language];
-  let name = `main.${extension}`;
-  for (let i = 1; name in files; i++) name = `main-${i}.${extension}`;
+  let name = `${base}.${extension}`;
+  for (let i = 1; Object.hasOwn(files, name); i++) name = `${base}-${i}.${extension}`;
   return name;
 }
 
 export function addFile({ files }: Workspace, language: LanguageKey): Workspace {
   const name = uniqueFileName(language, files);
   return { files: { ...files, [name]: newFile(language) }, activeFile: name };
+}
+
+export interface CodeToOpen {
+  name: string; // without the extension
+  language: LanguageKey;
+  code: string;
+}
+
+// Opens code from a link or an example in a tab of its own. Nothing already open is replaced,
+// and code that is open and unchanged is not opened twice.
+export function openCode(workspace: Workspace, { name, language, code }: CodeToOpen, takenNames: string[] = []): Workspace {
+  const { files } = workspace;
+  const text = code.replace(/\r\n?/g, '\n'); // the editor would change these, and then it would look edited
+  const existing = Object.keys(files).find(key => files[key].language === language && files[key].code === text);
+  if (existing) return { files, activeFile: existing };
+
+  const taken = { ...files, ...Object.fromEntries(takenNames.map(key => [key, true])) };
+  const fileName = uniqueFileName(language, taken, name);
+  return { files: { ...files, [fileName]: { code: text, savedCode: text, language } }, activeFile: fileName };
 }
 
 export function closeFile(workspace: Workspace, name: string): Workspace {
@@ -65,7 +87,7 @@ export function closeFile(workspace: Workspace, name: string): Workspace {
 
 export function renameFile(workspace: Workspace, from: string, to: string): Workspace {
   const name = to.trim();
-  if (!name || name in workspace.files) return workspace;
+  if (!name || Object.hasOwn(workspace.files, name)) return workspace;
   const entries = Object.entries(workspace.files).map(([key, file]) => [key === from ? name : key, file]);
   return {
     files: Object.fromEntries(entries),
@@ -89,35 +111,61 @@ export function switchLanguage(workspace: Workspace, language: LanguageKey): Wor
   return { files: Object.fromEntries(entries), activeFile: name };
 }
 
-export function loadEditor(): Stored {
-  const fallback: Stored = {
-    workspace: addFile({ files: {}, activeFile: '' }, 'zmm'),
-    input: '',
-    settings: DEFAULT_SETTINGS,
-  };
+const sameFile = (a?: WorkspaceFile, b?: WorkspaceFile) => a?.savedCode === b?.savedCode && a?.language === b?.language;
+
+// Links open in new browser tabs, and all of them share one storage. Only this tab's own changes
+// since `base` are written over what is stored, so an old copy never undoes work done in another tab.
+export function mergeFiles(
+  base: Workspace['files'], mine: Workspace['files'], stored: Workspace['files'], activeFile: string,
+): Workspace['files'] {
+  const kept = Object.keys(mine).flatMap(name => {
+    const changed = !Object.hasOwn(base, name) || !sameFile(base[name], mine[name]);
+    if (!changed && Object.hasOwn(stored, name)) return [[name, stored[name]]];
+    return changed || name === activeFile ? [[name, mine[name]]] : []; // the rest were closed in another tab
+  });
+  const added = Object.entries(stored).filter(([name]) => !Object.hasOwn(mine, name) && !Object.hasOwn(base, name));
+  return Object.fromEntries([...kept, ...added]);
+}
+
+function readStored(): Stored | null {
   try {
     const stored: Stored | null = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? 'null');
-    if (!stored) return fallback;
+    if (!stored) return null;
     const { files, activeFile } = stored.workspace;
-    const valid = activeFile in files
-      && Object.values(files).every(f => typeof f.savedCode === 'string' && f.language in LANGUAGES);
-    if (!valid) return fallback;
-    return {
-      workspace: {
-        files: Object.fromEntries(Object.entries(files).map(([name, f]) => [name, { ...f, code: f.savedCode }])),
-        activeFile,
-      },
-      input: typeof stored.input === 'string' ? stored.input : '',
-      settings: { ...DEFAULT_SETTINGS, ...stored.settings },
-    };
+    const valid = Object.hasOwn(files, activeFile)
+      && Object.values(files).every(f => typeof f.savedCode === 'string' && Object.hasOwn(LANGUAGES, f.language));
+    return valid ? stored : null;
   } catch {
-    return fallback; // storage is blocked or its contents are damaged
+    return null; // storage is blocked or its contents are damaged
   }
+}
+
+export const storedFileNames = (): string[] => Object.keys(readStored()?.workspace.files ?? {});
+
+export function loadEditor(): Stored {
+  const stored = readStored();
+  synced = {};
+  if (!stored) {
+    return { workspace: addFile({ files: {}, activeFile: '' }, 'zmm'), input: '', settings: DEFAULT_SETTINGS };
+  }
+  const { files, activeFile } = stored.workspace;
+  synced = files;
+  return {
+    workspace: {
+      files: Object.fromEntries(Object.entries(files).map(([name, f]) => [name, { ...f, code: f.savedCode }])),
+      activeFile,
+    },
+    input: typeof stored.input === 'string' ? stored.input : '',
+    settings: { ...DEFAULT_SETTINGS, ...stored.settings },
+  };
 }
 
 export function storeEditor(state: Stored) {
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    const { files, activeFile } = state.workspace;
+    const merged = mergeFiles(synced, files, readStored()?.workspace.files ?? files, activeFile);
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...state, workspace: { files: merged, activeFile } }));
+    synced = files;
   } catch {
     // Storage is full or blocked. The editor still works, it just will not survive a refresh.
   }

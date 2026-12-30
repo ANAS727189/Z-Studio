@@ -41,6 +41,8 @@
 * Real-time syntax highlighting for Z-- and popular languages (C++, Java, Python, JavaScript, Go, Rust).
 * Integrated console with stdin/stdout capture and error reporting.
 * Auto-save in your browser, multiple files, and Ctrl+S to save by hand.
+* Share links that hold the code, language and input after the `#`, so nothing is stored on a server.
+* Example programs that open in a new tab. They live in `client/src/examples/`, listed in `examples.json`, with expected outputs in `Compiler/test/examples/`.
 
 
 **Server Backend**

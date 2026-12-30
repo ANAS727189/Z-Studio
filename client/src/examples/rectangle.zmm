@@ -1,0 +1,18 @@
+start
+  // Reads two numbers from Standard Input.
+  let width
+  let height
+  input(width)
+  input(height)
+
+  print("Width: " + width)
+  print("Height: " + height)
+  print("Area: " + width * height)
+  print("Perimeter: " + 2 * (width + height))
+
+  if width == height {
+    print("It is a square.")
+  } else {
+    print("Width / height: " + width / height)
+  }
+end

@@ -1,4 +1,4 @@
-import { useEffect, useState, useCallback } from 'react';
+import { useEffect, useState, useCallback, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { AlertCircle, RefreshCcw, Settings, User, Copy, RotateCcw, Grid3x3, WrapText, FileText, Type, Palette, ChevronDown, CheckCircle2 } from 'lucide-react';
 import { Button } from '../ui/button';
@@ -18,6 +18,7 @@ interface NavbarProps {
   setWordWrap: (value: boolean) => void;
   lineNumbers: boolean;
   setLineNumbers: (value: boolean) => void;
+  actions?: ReactNode;
 }
 
 const Navbar = ({
@@ -32,7 +33,8 @@ const Navbar = ({
   wordWrap,
   setWordWrap,
   lineNumbers,
-  setLineNumbers
+  setLineNumbers,
+  actions
 }: NavbarProps) => {
   const [imageUri, setImageUri] = useState("");
   const [isLoading, setIsLoading] = useState(true);
@@ -108,7 +110,7 @@ const Navbar = ({
                   </div>
                 )}
               </div>
-              <div className="flex flex-col items-start">
+              <div className="flex flex-col items-start whitespace-nowrap max-[359px]:hidden">
                 <span className="text-white font-semibold text-lg leading-tight" style={{ fontFamily: 'Winky Rough, Poppins, sans-serif' }}>
                   Z Studio
                 </span>
@@ -125,6 +127,7 @@ const Navbar = ({
           </div>
         </div>
         <div className="flex items-center space-x-2">
+          {actions}
           <div className="hidden md:flex items-center space-x-2 px-3 py-1 bg-[#1a1a24] rounded-lg">
             <div className="w-2 h-2 bg-green-400 rounded-full"></div>
             <span className="text-xs text-gray-400">Ready</span>
@@ -416,7 +419,7 @@ const Navbar = ({
               </div>
             )}
           </div>
-          <div className="flex items-center space-x-2 px-3 py-1 bg-[#1a1a24] rounded-lg hover:bg-[#2a2a34] transition-colors cursor-pointer">
+          <div className="hidden sm:flex items-center space-x-2 px-3 py-1 bg-[#1a1a24] rounded-lg hover:bg-[#2a2a34] transition-colors cursor-pointer">
             <User className="w-4 h-4 text-gray-400" />
             <span className="text-sm text-gray-300 hidden sm:inline">Guest</span>
           </div>

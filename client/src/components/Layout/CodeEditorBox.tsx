@@ -78,6 +78,11 @@ const CodeEditorBox: React.FC<CodeEditorBoxProps> = ({
   const [renamingFile, setRenamingFile] = useState<string | null>(null);
   const [renameValue, setRenameValue] = useState('');
 
+  const tabsRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    tabsRef.current?.querySelector('[data-active]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  }, [activeFile]);
+
   const langMap = useMemo(() => ({
     'cpp': 'cpp',
     'c': 'c',
@@ -248,12 +253,13 @@ const CodeEditorBox: React.FC<CodeEditorBoxProps> = ({
             )}
           </div>
         </div>
-        <div className="flex items-center justify-between border-b border-[#1a1a24] pb-0">
-          <div className="flex items-center overflow-x-auto">
+        <div className="flex min-w-0 items-center justify-between border-b border-[#1a1a24] pb-0">
+          <div ref={tabsRef} className="flex min-w-0 items-center overflow-x-auto">
             {Object.keys(files).map(file => (
               <div
                 key={file}
-                className={`flex items-center px-2 sm:px-4 py-2 rounded-t-lg cursor-pointer ${activeFile === file ? 'bg-[#1a1a24] border-b-2 border-purple-500' : 'bg-[#0f0f17] hover:bg-[#141421]'}`}
+                data-active={activeFile === file || undefined}
+                className={`flex shrink-0 items-center px-2 sm:px-4 py-2 rounded-t-lg cursor-pointer ${activeFile === file ? 'bg-[#1a1a24] border-b-2 border-purple-500' : 'bg-[#0f0f17] hover:bg-[#141421]'}`}
                 onClick={() => setActiveFile(file)}
               >
                 <FileText className="w-3 h-3 sm:w-4 sm:h-4 text-gray-400 mr-1 sm:mr-2" />

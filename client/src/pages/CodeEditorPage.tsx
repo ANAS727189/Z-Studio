@@ -1,7 +1,11 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { Diagnostic } from '@compiler/compile.js';
 import { InputBox, OutputBox, CodeEditorBox, RunBar, Navbar } from '../components/page';
+import ExamplesButton from '../components/Layout/ExamplesButton';
+import NoticeBar from '../components/Layout/NoticeBar';
+import ShareButton from '../components/Layout/ShareButton';
 import { useCompilation } from '../hooks/useCompilation';
+import { useOpenCode } from '../hooks/useOpenCode';
 import type { CodeLocation } from '../hooks/useProblems';
 import { LANGUAGES, type LanguageKey } from '../lib/languages';
 import { runCode, type RunResult } from '../utils/runCode';
@@ -25,6 +29,9 @@ const CodeEditorPage = () => {
   const { files, activeFile } = workspace;
   const { language, code } = files[activeFile];
   const compilation = useCompilation(language, code, activeFile);
+  const { notice, setNotice, openExample } = useOpenCode({
+    setWorkspace, input, setInput, onOpen: () => setResult(null),
+  });
 
   useEffect(() => {
     storeEditor({ workspace, input, settings });
@@ -93,6 +100,12 @@ const CodeEditorPage = () => {
         setWordWrap={set('wordWrap')}
         lineNumbers={settings.lineNumbers}
         setLineNumbers={set('lineNumbers')}
+        actions={
+          <>
+            <ExamplesButton onOpen={openExample} />
+            <ShareButton language={language} code={code} input={input} onNotice={setNotice} />
+          </>
+        }
       />
       <RunBar
         activeLanguage={language}
@@ -136,6 +149,7 @@ const CodeEditorPage = () => {
           </div>
         </div>
       </div>
+      <NoticeBar notice={notice} onDismiss={() => setNotice(null)} />
     </div>
   );
 };
