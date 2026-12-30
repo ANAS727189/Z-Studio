@@ -7,6 +7,8 @@ export interface RunResult {
   error: string;
   seconds: number | null;
   memoryKB: number | null;
+  isCut?: boolean; // it printed more than we keep
+  isStopped?: boolean; // by the user
 }
 
 interface Judge0Output {
@@ -21,27 +23,25 @@ interface Judge0Output {
 
 const JUDGE0_ACCEPTED = 3;
 
-const failed = (error: string, output = ''): RunResult => ({ output, error, seconds: null, memoryKB: null });
+export type ServerLanguage = Exclude<LanguageKey, 'zmm'>;
 
-export async function runCode(language: LanguageKey, code: string, stdin: string): Promise<RunResult> {
+const failed = (error: string): RunResult => ({ output: '', error, seconds: null, memoryKB: null });
+
+// Runs a program on Judge0, through our server. Z-- runs in the browser instead: see runInBrowser.ts.
+export async function runCode(language: ServerLanguage, code: string, stdin: string): Promise<RunResult> {
   try {
-    return language === 'zmm' ? await runZmm(code, stdin) : await runJudge0(language, code, stdin);
+    return await runJudge0(language, code, stdin);
   } catch (err) {
     if (isAxiosError(err)) {
       const data = err.response?.data;
-      if (data?.error) return failed(data.error, data.programOutput);
+      if (data?.error) return failed(data.error);
       return failed("Can't reach the server. It may be waking up, so try again in a minute.");
     }
     return failed(err instanceof Error ? err.message : String(err));
   }
 }
 
-async function runZmm(code: string, stdin: string): Promise<RunResult> {
-  const { data } = await axiosInstance.post('/zlang/compile', { code, stdin });
-  return { output: data.programOutput, error: '', seconds: data.time, memoryKB: null };
-}
-
-async function runJudge0(language: LanguageKey, code: string, stdin: string): Promise<RunResult> {
+async function runJudge0(language: ServerLanguage, code: string, stdin: string): Promise<RunResult> {
   const { data } = await axiosInstance.post('/judge0/compile', {
     language_id: LANGUAGES[language].judge0Id,
     source_code: code,

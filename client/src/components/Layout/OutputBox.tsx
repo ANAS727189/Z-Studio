@@ -1,24 +1,69 @@
-import React from 'react';
+import React, { useCallback, useLayoutEffect, useRef } from 'react';
 import { Card, CardContent, CardHeader } from '../ui/card';
-import { Monitor, Loader2, AlertCircle, CheckCircle, Copy, Download, Clock, MemoryStick } from 'lucide-react';
+import { Monitor, Loader2, AlertCircle, CheckCircle, Copy, Download, Clock, MemoryStick, Square } from 'lucide-react';
 import type { RunResult } from '../../utils/runCode';
 import type { CodeLocation } from '../../hooks/useProblems';
 import ErrorText from './ErrorText';
+import OutputText from './OutputText';
 
 interface OutputBoxProps {
-  result: RunResult | null; // null until something has run
+  result: RunResult | null; // null until there is something to show
   isLoading: boolean;
   onGoToError?: (location: CodeLocation) => void;
 }
 
+const OUTPUT_CUT = 'Output was cut at 1 MB.';
+const STOPPED = 'Stopped.';
+
+// Keeps a box scrolled to the end while its content grows, until the user scrolls up.
+function useFollowEnd(isGrowing: boolean) {
+  const box = useRef<HTMLDivElement>(null);
+  const isFollowing = useRef(false);
+  const lastTop = useRef(0);
+
+  useLayoutEffect(() => {
+    if (isGrowing) isFollowing.current = true;
+  }, [isGrowing]);
+
+  const onScroll = () => {
+    const { scrollTop, scrollHeight, clientHeight } = box.current!;
+    const isAtEnd = scrollHeight - scrollTop - clientHeight < 2;
+    if (scrollTop < lastTop.current) isFollowing.current &&= isAtEnd;
+    else if (isAtEnd) isFollowing.current = true;
+    lastTop.current = scrollTop;
+  };
+
+  // Smooth scrolling starts so slowly that new output could undo it before onScroll sees it.
+  const onWheel = (event: React.WheelEvent) => {
+    if (event.deltaY < 0 && box.current!.scrollTop > 0) isFollowing.current = false;
+  };
+
+  const content = useCallback((element: HTMLDivElement) => {
+    const observer = new ResizeObserver(() => {
+      if (isFollowing.current) box.current!.scrollTop = box.current!.scrollHeight;
+    });
+    observer.observe(element);
+    return () => {
+      observer.disconnect();
+      isFollowing.current = false;
+    };
+  }, []);
+
+  return { box, onScroll, onWheel, content };
+}
+
 const OutputBox: React.FC<OutputBoxProps> = ({ result, isLoading, onGoToError }) => {
   const error = result?.error;
-  const text = [result?.output.trimEnd(), error].filter(Boolean).join('\n\n');
+  const note = [result?.isCut && OUTPUT_CUT, result?.isStopped && STOPPED].filter(Boolean).join(' ');
+  const text = [result?.output.trimEnd(), note, error].filter(Boolean).join('\n\n');
+  const { box, onScroll, onWheel, content } = useFollowEnd(isLoading && !!result);
 
   const status = isLoading
     ? { icon: <Loader2 className="w-4 h-4 text-blue-400 animate-spin" />, text: 'Executing...', color: 'text-blue-400' }
     : error
       ? { icon: <AlertCircle className="w-4 h-4 text-red-400" />, text: 'Error', color: 'text-red-400' }
+      : result?.isStopped
+        ? { icon: <Square className="w-4 h-4 text-gray-400" />, text: 'Stopped', color: 'text-gray-300' }
       : result
         ? { icon: <CheckCircle className="w-4 h-4 text-green-400" />, text: 'Output', color: 'text-green-400' }
         : { icon: <Monitor className="w-4 h-4 text-gray-400" />, text: 'Standard Output', color: 'text-gray-400' };
@@ -69,8 +114,8 @@ const OutputBox: React.FC<OutputBoxProps> = ({ result, isLoading, onGoToError })
       
       <CardContent className="p-0 flex-1 flex flex-col min-h-0">
         <div className="flex-1 overflow-hidden">
-          <div className="p-3 sm:p-4 h-full overflow-y-auto scrollbar-thin scrollbar-thumb-[#2a2a34] scrollbar-track-[#0f0f17]">
-            {isLoading ? (
+          <div ref={box} onScroll={onScroll} onWheel={onWheel} className="p-3 sm:p-4 h-full overflow-y-auto scrollbar-thin scrollbar-thumb-[#2a2a34] scrollbar-track-[#0f0f17]">
+            {isLoading && !result ? (
               <div className="flex items-center justify-center h-full">
                 <div className="text-center">
                   <Loader2 className="w-6 h-6 sm:w-8 sm:h-8 text-blue-400 animate-spin mx-auto mb-3 sm:mb-4" />
@@ -82,18 +127,19 @@ const OutputBox: React.FC<OutputBoxProps> = ({ result, isLoading, onGoToError })
                 </div>
               </div>
             ) : result ? (
-              <div className="space-y-3 font-mono text-xs sm:text-sm leading-relaxed">
+              <div ref={content} className="space-y-3 font-mono text-xs sm:text-sm leading-relaxed">
                 {result.output && (
                   <pre className="whitespace-pre-wrap break-words text-gray-100 bg-[#1a1a24] p-2 sm:p-3 rounded-lg border border-[#2a2a34]">
-                    {result.output}
+                    <OutputText text={result.output} />
                   </pre>
                 )}
+                {note && <p className="text-gray-400">{note}</p>}
                 {error && (
                   <pre className="whitespace-pre-wrap break-words text-red-400 bg-red-900/10 p-2 sm:p-3 rounded-lg border border-red-400/20">
                     <ErrorText text={error} onGoTo={onGoToError} />
                   </pre>
                 )}
-                {!result.output && !error && (
+                {!result.output && !error && !note && !isLoading && (
                   <p className="text-gray-500">The program finished without printing anything.</p>
                 )}
               </div>
@@ -116,30 +162,28 @@ const OutputBox: React.FC<OutputBoxProps> = ({ result, isLoading, onGoToError })
         </div>
       </CardContent>
 
-      {!isLoading && (
-        <div className="bg-[#1a1a24] border-t border-[#2a2a34] px-3 sm:px-4 py-2 flex-shrink-0">
-          <div className="flex items-center justify-between text-xs">
-            <div className="flex items-center space-x-2 sm:space-x-4">
-              {typeof result?.seconds === 'number' && (
-                <div className="flex items-center space-x-1 text-gray-400">
-                  <Clock className="w-3 h-3" />
-                  <span>{result.seconds.toFixed(3)}s</span>
-                </div>
-              )}
-              {typeof result?.memoryKB === 'number' && (
-                <div className="flex items-center space-x-1 text-gray-400">
-                  <MemoryStick className="w-3 h-3" />
-                  <span>{result.memoryKB}KB</span>
-                </div>
-              )}
-            </div>
-            <div className="flex items-center space-x-2">
-              <div className="w-2 h-2 bg-green-400 rounded-full"></div>
-              <span className="text-gray-400">Ready</span>
-            </div>
+      <div className="bg-[#1a1a24] border-t border-[#2a2a34] px-3 sm:px-4 py-2 flex-shrink-0">
+        <div className="flex items-center justify-between text-xs">
+          <div className="flex items-center space-x-2 sm:space-x-4">
+            {typeof result?.seconds === 'number' && (
+              <div className="flex items-center space-x-1 text-gray-400">
+                <Clock className="w-3 h-3" />
+                <span>{result.seconds.toFixed(3)}s</span>
+              </div>
+            )}
+            {typeof result?.memoryKB === 'number' && (
+              <div className="flex items-center space-x-1 text-gray-400">
+                <MemoryStick className="w-3 h-3" />
+                <span>{result.memoryKB}KB</span>
+              </div>
+            )}
+          </div>
+          <div className="flex items-center space-x-2">
+            <div className={`w-2 h-2 rounded-full ${isLoading ? 'bg-blue-400' : 'bg-green-400'}`}></div>
+            <span className="text-gray-400">{isLoading ? 'Running' : 'Ready'}</span>
           </div>
         </div>
-      )}
+      </div>
     </Card>
   );
 };

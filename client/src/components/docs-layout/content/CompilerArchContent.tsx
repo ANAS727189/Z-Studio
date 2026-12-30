@@ -10,6 +10,13 @@ export const CompilerArchContent = () => (
       </div>
     </div>
     <div className="bg-gray-900 p-6 rounded-lg border border-gray-800 mb-6">
+      <h3 className="text-xl font-semibold text-white mb-4">Running a Program</h3>
+      <p className="text-gray-300">
+        When you press Run, the compiler turns the program into WebAssembly and your browser runs that. The C and
+        LLVM IR it can also produce are in the Compiler tab of the editor.
+      </p>
+    </div>
+    <div className="bg-gray-900 p-6 rounded-lg border border-gray-800 mb-6">
       <h3 className="text-xl font-semibold text-white mb-4">LLVM IR Generation</h3>
       <p className="text-gray-300 mb-4">
         LLVM can provide the middle layers of a complete compiler system, taking intermediate representation (IR) 

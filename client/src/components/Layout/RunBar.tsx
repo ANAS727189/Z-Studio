@@ -1,3 +1,4 @@
+import { useRef, type MouseEvent } from 'react';
 import { Button } from '../ui/button';
 import {
   Select,
@@ -7,18 +8,21 @@ import {
   SelectContent
 } from "../../components/ui/select";
 import { Badge } from '../ui/badge';
-import { Play, Loader2, Settings, Activity, Zap } from 'lucide-react';
+import { Play, Loader2, Settings, Activity, Square, Zap } from 'lucide-react';
+
+const DOUBLE_CLICK_MS = 250;
 
 interface RunBarProps {
   activeLanguage: string;
   onLanguageChange: (value: string) => void;
-  onCompile: () => void;
-  isCompiling: boolean;
+  onRun: () => void;
+  onStop?: () => void; // only while something that can be stopped is running
+  isRunning: boolean;
   isAutoSave: boolean;
   onToggleAutoSave: () => void;
 }
 
-const RunBar = ({ activeLanguage, onLanguageChange, onCompile, isCompiling, isAutoSave, onToggleAutoSave }: RunBarProps) => {
+const RunBar = ({ activeLanguage, onLanguageChange, onRun, onStop, isRunning, isAutoSave, onToggleAutoSave }: RunBarProps) => {
   const languages = [
     { value: 'cpp', label: 'C++', color: 'bg-blue-500', icon: '🔷' },
     { value: 'c', label: 'C', color: 'bg-green-500', icon: '🔗' },
@@ -29,6 +33,17 @@ const RunBar = ({ activeLanguage, onLanguageChange, onCompile, isCompiling, isAu
     { value: 'rust', label: 'Rust', color: 'bg-red-500', icon: '🦀' },
     { value: 'go', label: 'Go', color: 'bg-cyan-500', icon: '🔵' }
   ];
+  const ranAt = useRef(0);
+
+  const handleClick = (event: MouseEvent) => {
+    if (!onStop) {
+      ranAt.current = event.timeStamp;
+      onRun();
+    } else if (event.detail !== 2 || event.timeStamp - ranAt.current > DOUBLE_CLICK_MS) {
+      onStop(); // but not on the second half of a double click on Run
+    }
+  };
+
   const currentLanguage = languages.find(lang => lang.value === activeLanguage);
 
   return (
@@ -85,12 +100,21 @@ const RunBar = ({ activeLanguage, onLanguageChange, onCompile, isCompiling, isAu
             </div>
           </div>
           
-          <Button 
-            onClick={onCompile}
-            disabled={isCompiling}
-            className="cursor-pointer bg-gradient-to-r from-green-500 to-green-600 hover:from-green-600 hover:to-green-700 text-white border-none px-4 sm:px-6 py-2 h-8 sm:h-9 font-medium text-xs sm:text-sm shadow-lg hover:shadow-green-500/20 transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed ml-auto sm:ml-0"
+          {/* One button for both, so that it keeps the focus when Run becomes Stop. */}
+          <Button
+            onClick={handleClick}
+            disabled={isRunning && !onStop}
+            className={`cursor-pointer bg-gradient-to-r ${onStop
+              ? 'from-red-600 to-red-700 hover:from-red-700 hover:to-red-800 hover:shadow-red-500/20'
+              : 'from-green-500 to-green-600 hover:from-green-600 hover:to-green-700 hover:shadow-green-500/20'
+            } text-white border-none min-w-20 sm:min-w-32 px-4 sm:px-6 py-2 h-8 sm:h-9 font-medium text-xs sm:text-sm shadow-lg transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed ml-auto sm:ml-0`}
           >
-            {isCompiling ? (
+            {onStop ? (
+              <>
+                <Square className="w-3 h-3 sm:w-4 sm:h-4 mr-1 sm:mr-2 fill-current" />
+                Stop
+              </>
+            ) : isRunning ? (
               <>
                 <Loader2 className="w-3 h-3 sm:w-4 sm:h-4 mr-1 sm:mr-2 animate-spin" />
                 <span className="hidden sm:inline">Running...</span>

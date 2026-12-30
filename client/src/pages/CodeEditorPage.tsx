@@ -10,8 +10,8 @@ import { useCompilerStages } from '../hooks/useCompilerStages';
 import type { CodeEditor } from '../hooks/useEditorLink';
 import { useOpenCode } from '../hooks/useOpenCode';
 import type { CodeLocation } from '../hooks/useProblems';
+import { useRun } from '../hooks/useRun';
 import { LANGUAGES, type LanguageKey } from '../lib/languages';
-import { runCode, type RunResult } from '../utils/runCode';
 import {
   addFile, closeFile, loadEditor, renameFile, storeEditor, switchLanguage,
   type EditorSettings, type WorkspaceFile,
@@ -24,8 +24,7 @@ const CodeEditorPage = () => {
   const [workspace, setWorkspace] = useState(initial.workspace);
   const [input, setInput] = useState(initial.input);
   const [settings, setSettings] = useState(initial.settings);
-  const [result, setResult] = useState<RunResult | null>(null);
-  const [isCompiling, setIsCompiling] = useState(false);
+  const { result, isRunning, run, stop, clear } = useRun();
   const [ranFile, setRanFile] = useState('');
   const [cursorTarget, setCursorTarget] = useState<CodeLocation | null>(null);
   const [panel, setPanel] = useState<Panel>('run');
@@ -36,7 +35,7 @@ const CodeEditorPage = () => {
   const compilation = useCompilation(language, code, activeFile);
   const stages = useCompilerStages(compilation, code, activeFile);
   const { notice, setNotice, openExample } = useOpenCode({
-    setWorkspace, input, setInput, onOpen: () => setResult(null),
+    setWorkspace, input, setInput, onOpen: clear,
   });
 
   useEffect(() => {
@@ -53,13 +52,24 @@ const CodeEditorPage = () => {
   const set = <K extends keyof EditorSettings>(key: K) => (value: EditorSettings[K]) =>
     setSettings(s => ({ ...s, [key]: value }));
 
-  const handleCompile = async () => {
+  const handleRun = () => {
     setPanel('run');
-    setIsCompiling(true);
     setRanFile(activeFile);
-    setResult(null);
-    setResult(await runCode(language, code, input));
-    setIsCompiling(false);
+    run(language, code, input);
+  };
+
+  const handleCloseFile = (name: string) => {
+    if (name === ranFile) {
+      stop?.();
+      setRanFile(''); // a new file can get the same name
+    }
+    setWorkspace(w => closeFile(w, name));
+  };
+
+  const handleRenameFile = (from: string, to: string) => {
+    const renamed = renameFile(workspace, from, to);
+    if (from === ranFile && renamed !== workspace) setRanFile(to.trim());
+    setWorkspace(renamed);
   };
 
   const goToError = (location: CodeLocation) => {
@@ -89,7 +99,7 @@ const CodeEditorPage = () => {
 
   const handleLanguageChange = (value: string) => {
     setWorkspace(w => switchLanguage(w, value as LanguageKey));
-    setResult(null);
+    clear();
   };
 
   return (
@@ -117,8 +127,9 @@ const CodeEditorPage = () => {
       <RunBar
         activeLanguage={language}
         onLanguageChange={handleLanguageChange}
-        onCompile={handleCompile}
-        isCompiling={isCompiling}
+        onRun={handleRun}
+        onStop={stop}
+        isRunning={isRunning}
         isAutoSave={settings.isAutoSave}
         onToggleAutoSave={toggleAutoSave}
       />
@@ -139,8 +150,8 @@ const CodeEditorPage = () => {
             lineNumbers={settings.lineNumbers}
             onAddFile={() => setWorkspace(w => addFile(w, language))}
             onSave={handleSave}
-            onCloseFile={name => setWorkspace(w => closeFile(w, name))}
-            onRenameFile={(from, to) => setWorkspace(w => renameFile(w, from, to))}
+            onCloseFile={handleCloseFile}
+            onRenameFile={handleRenameFile}
             onEditorMount={setEditor}
           />
         </div>
@@ -151,7 +162,7 @@ const CodeEditorPage = () => {
           <div className="min-h-0 h-64 lg:h-auto">
             <OutputBox
               result={result}
-              isLoading={isCompiling}
+              isLoading={isRunning}
               onGoToError={files[ranFile]?.language === 'zmm' ? goToError : undefined}
             />
           </div>

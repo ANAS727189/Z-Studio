@@ -5,8 +5,8 @@ export const InstallationContent = () => (
       <h3 className="text-xl font-semibold text-white mb-4">Prerequisites</h3>
       <ul className="text-gray-300 space-y-2">
         <li>• Node.js 22.12 or higher</li>
-        <li>• Go 1.22 or higher</li>
-        <li>• LLVM, for the lli command</li>
+        <li>• Go 1.22 or higher, to run languages other than Z--</li>
+        <li>• LLVM, for the lli command. Only the compiler tests and the Z-- API need it</li>
         <li>• Git</li>
       </ul>
     </div>
