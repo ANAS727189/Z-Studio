@@ -4,7 +4,10 @@ import { InputBox, OutputBox, CodeEditorBox, RunBar, Navbar } from '../component
 import ExamplesButton from '../components/Layout/ExamplesButton';
 import NoticeBar from '../components/Layout/NoticeBar';
 import ShareButton from '../components/Layout/ShareButton';
+import SidePanel, { type Panel } from '../components/Layout/SidePanel';
 import { useCompilation } from '../hooks/useCompilation';
+import { useCompilerStages } from '../hooks/useCompilerStages';
+import type { CodeEditor } from '../hooks/useEditorLink';
 import { useOpenCode } from '../hooks/useOpenCode';
 import type { CodeLocation } from '../hooks/useProblems';
 import { LANGUAGES, type LanguageKey } from '../lib/languages';
@@ -25,10 +28,13 @@ const CodeEditorPage = () => {
   const [isCompiling, setIsCompiling] = useState(false);
   const [ranFile, setRanFile] = useState('');
   const [cursorTarget, setCursorTarget] = useState<CodeLocation | null>(null);
+  const [panel, setPanel] = useState<Panel>('run');
+  const [editor, setEditor] = useState<CodeEditor | null>(null);
 
   const { files, activeFile } = workspace;
   const { language, code } = files[activeFile];
   const compilation = useCompilation(language, code, activeFile);
+  const stages = useCompilerStages(compilation, code, activeFile);
   const { notice, setNotice, openExample } = useOpenCode({
     setWorkspace, input, setInput, onOpen: () => setResult(null),
   });
@@ -48,6 +54,7 @@ const CodeEditorPage = () => {
     setSettings(s => ({ ...s, [key]: value }));
 
   const handleCompile = async () => {
+    setPanel('run');
     setIsCompiling(true);
     setRanFile(activeFile);
     setResult(null);
@@ -134,9 +141,10 @@ const CodeEditorPage = () => {
             onSave={handleSave}
             onCloseFile={name => setWorkspace(w => closeFile(w, name))}
             onRenameFile={(from, to) => setWorkspace(w => renameFile(w, from, to))}
+            onEditorMount={setEditor}
           />
         </div>
-        <div className="col-span-1 flex flex-col lg:grid lg:grid-rows-2 gap-3 sm:gap-6 min-h-0">
+        <SidePanel panel={panel} onPanelChange={setPanel} hasCompiler={language === 'zmm'} stages={stages} editor={editor}>
           <div className="min-h-0 h-64 lg:h-auto">
             <InputBox input={input} onChange={setInput} />
           </div>
@@ -147,7 +155,7 @@ const CodeEditorPage = () => {
               onGoToError={files[ranFile]?.language === 'zmm' ? goToError : undefined}
             />
           </div>
-        </div>
+        </SidePanel>
       </div>
       <NoticeBar notice={notice} onDismiss={() => setNotice(null)} />
     </div>

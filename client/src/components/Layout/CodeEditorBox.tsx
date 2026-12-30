@@ -49,7 +49,11 @@ interface CodeEditorBoxProps {
   onSave: () => void;
   onCloseFile: (fileName: string) => void;
   onRenameFile: (oldName: string, newName: string) => void;
+  onEditorMount: (editor: MonacoEditor.IStandaloneCodeEditor) => void;
 }
+
+// Encoded, because a file can be renamed to anything.
+const modelPath = (fileName: string) => encodeURIComponent(fileName);
 
 const CodeEditorBox: React.FC<CodeEditorBoxProps> = ({ 
   activeLanguage, 
@@ -67,10 +71,22 @@ const CodeEditorBox: React.FC<CodeEditorBoxProps> = ({
   onAddFile,
   onSave,
   onCloseFile,
-  onRenameFile
+  onRenameFile,
+  onEditorMount
 }) => {
   const [instance, setInstance] = useState<EditorInstance | null>(null);
   const { problems, goToNextProblem } = useProblems(instance, diagnostics);
+
+  // Forget closed and renamed files, or a new file with an old name would get the old text back.
+  useEffect(() => {
+    if (!instance) return;
+    const { monaco } = instance;
+    const open = new Set(Object.keys(files).map(name => monaco.Uri.parse(modelPath(name)).toString()));
+    monaco.editor.getModels()
+      .filter((model: MonacoEditor.ITextModel) => !open.has(model.uri.toString()))
+      .forEach((model: MonacoEditor.ITextModel) => model.dispose());
+  }, [instance, files]);
+
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [showExplorer, setShowExplorer] = useState(false);
   const [currentLine, setCurrentLine] = useState(1);
@@ -138,6 +154,7 @@ const CodeEditorBox: React.FC<CodeEditorBoxProps> = ({
 
   const handleEditorDidMount: OnMount = (editor, monaco) => {
     setInstance({ editor, monaco });
+    onEditorMount(editor);
     editor.onDidChangeCursorPosition((e) => {
       setCurrentLine(e.position.lineNumber);
       setCurrentColumn(e.position.column);
@@ -397,6 +414,7 @@ const CodeEditorBox: React.FC<CodeEditorBoxProps> = ({
               <Editor
                 height="100%"
                 className="scroll-mt-20" // stay clear of the navbar when scrolled to
+                path={modelPath(activeFile)} // one undo history per file
                 language={getMonacoLanguage(activeLanguage)}
                 theme={theme}
                 value={files[activeFile]?.code}

@@ -195,9 +195,11 @@ function encodeString(value) {
 class LLVMGenerator {
   constructor(analysis = null) {
     this.analysis = analysis;
+    // Output lines are { code, range }, where range is the source that produced the line.
     this.globalLines = [];
     this.functionLines = [];
     this.lines = [];
+    this.range = null;
     this.strings = new Map();
     this.used = new Set();
     this.loops = [];
@@ -211,10 +213,21 @@ class LLVMGenerator {
   visit(node) {
     const method = this[`visit_${node?.kind}`];
     if (!method) throw new Error(`No LLVM visitor for ${node?.kind || 'unknown node'}`);
-    const previous = this.line;
+    const { line, range } = this;
     if (node.loc) this.line = node.loc.line;
+    if (node.range) this.range = node.range;
     const result = method.call(this, node);
-    this.line = previous;
+    this.line = line;
+    this.range = range;
+    return result;
+  }
+
+  // Emits lines that belong to another range than the node being visited.
+  within(range, emit) {
+    const previous = this.range;
+    this.range = range;
+    const result = emit();
+    this.range = previous;
     return result;
   }
 
@@ -222,36 +235,43 @@ class LLVMGenerator {
 
   visit_ProgramNode(node) {
     this.analysis ||= analyzeOrThrow(node);
-    for (const { name, type } of this.analysis.globals.values()) {
-      this.globalLines.push(`@var.${name} = global ${this.typeOf(type)} ${this.zeroOf(type)}`);
+    for (const { name, type, range } of this.analysis.globals.values()) {
+      this.globalLines.push({ code: `@var.${name} = global ${this.typeOf(type)} ${this.zeroOf(type)}`, range });
     }
     for (const fn of this.analysis.functions.values()) this.emitFunction(fn);
-    this.emitMain(node.statements.filter(s => !(s instanceof FunctionNode)));
+    this.emitMain(node.statements.filter(s => !(s instanceof FunctionNode)), node.parts);
   }
 
   emitFunction(fn) {
     const params = fn.params.map(p => `${this.typeOf(p.type)} %arg.${p.name}`).join(', ');
+    const { head, tail } = fn.node.parts;
     this.startFunction(fn);
+    this.range = head;
     this.emit(`define ${this.typeOf(fn.returnType)} @fn.${fn.name}(${params}) {`);
     this.emitLabel('entry');
-    for (const { name, type } of fn.locals.values()) {
+    for (const { name, type, range } of fn.locals.values()) {
       const t = this.typeOf(type);
       const initial = fn.params.some(p => p.name === name) ? `%arg.${name}` : this.zeroOf(type);
-      this.emit(`%${name}.addr = alloca ${t}`);
-      this.emit(`store ${t} ${initial}, ${t}* %${name}.addr`);
+      this.within(range, () => {
+        this.emit(`%${name}.addr = alloca ${t}`);
+        this.emit(`store ${t} ${initial}, ${t}* %${name}.addr`);
+      });
     }
     this.visitStatements(fn.node.body);
+    this.range = tail;
     if (!this.blockTerminated) {
       this.emit(`ret ${this.typeOf(fn.returnType)} ${this.zeroOf(fn.returnType)}`);
     }
     this.finishFunction();
   }
 
-  emitMain(statements) {
+  emitMain(statements, { head, tail }) {
     this.startFunction(null);
+    this.range = head;
     this.emit('define i32 @main() {');
     this.emitLabel('entry');
     this.visitStatements(statements);
+    this.range = tail;
     if (!this.blockTerminated) this.emit('ret i32 0');
     this.finishFunction();
   }
@@ -264,7 +284,7 @@ class LLVMGenerator {
 
   finishFunction() {
     this.emit('}');
-    this.functionLines.push(...this.lines, '');
+    this.functionLines.push(...this.lines, { code: '', range: null });
     this.lines = [];
   }
 
@@ -299,9 +319,9 @@ class LLVMGenerator {
     }
     const elem = this.typeOf(type.elem);
     const values = expr.elements.map(e => this.visit(e));
-    values.forEach((value, i) => {
+    values.forEach((value, i) => this.within(expr.elements[i].range, () => {
       this.emit(`store ${elem} ${value}, ${elem}* ${this.elementAt(ptr, type, i)}`);
-    });
+    }));
   }
 
   visit_ArrayAssignmentNode(node) {
@@ -338,7 +358,9 @@ class LLVMGenerator {
   }
 
   visit_IfNode(node) {
-    const cond = this.toBool(this.visit(node.condition));
+    const { head, otherwise, tail } = node.parts;
+    this.range = head;
+    const cond = this.test(node.condition);
     const thenLabel = this.label('if_then');
     const contLabel = this.label('if_cont');
     const elseLabel = node.else_block ? this.label('if_else') : contLabel;
@@ -346,10 +368,12 @@ class LLVMGenerator {
     this.branchIf(cond, thenLabel, elseLabel);
     this.emitLabel(thenLabel);
     this.visitStatements(node.then_block);
+    this.range = otherwise || tail;
     this.branch(contLabel);
     if (node.else_block) {
       this.emitLabel(elseLabel);
       this.visitStatements(node.else_block);
+      this.range = tail;
       this.branch(contLabel);
     }
     this.emitLabel(contLabel);
@@ -360,13 +384,15 @@ class LLVMGenerator {
     const bodyLabel = this.label('while_body');
     const contLabel = this.label('while_cont');
 
+    this.range = node.parts.head;
     this.branch(condLabel);
     this.emitLabel(condLabel);
-    this.branchIf(this.toBool(this.visit(node.condition)), bodyLabel, contLabel);
+    this.branchIf(this.test(node.condition), bodyLabel, contLabel);
     this.emitLabel(bodyLabel);
     this.loops.push({ exit: contLabel, next: condLabel });
     this.visitStatements(node.body);
     this.loops.pop();
+    this.range = node.parts.tail;
     this.branch(condLabel);
     this.emitLabel(contLabel);
   }
@@ -377,18 +403,22 @@ class LLVMGenerator {
     const incrLabel = this.label('for_incr');
     const contLabel = this.label('for_cont');
 
+    this.range = node.parts.head;
     this.visit(node.init);
     this.branch(condLabel);
     this.emitLabel(condLabel);
-    this.branchIf(this.toBool(this.visit(node.condition)), bodyLabel, contLabel);
+    this.branchIf(this.test(node.condition), bodyLabel, contLabel);
     this.emitLabel(bodyLabel);
     this.loops.push({ exit: contLabel, next: incrLabel });
     this.visitStatements(node.body);
     this.loops.pop();
+    this.range = node.parts.tail;
     this.branch(incrLabel);
+    this.range = node.increment.range;
     this.emitLabel(incrLabel);
     this.visit(node.increment);
     this.branch(condLabel);
+    this.range = node.parts.tail;
     this.emitLabel(contLabel);
   }
 
@@ -482,11 +512,11 @@ class LLVMGenerator {
     const rhsLabel = this.label('logic_rhs');
     const endLabel = this.label('logic_end');
 
-    const left = this.toBool(this.visit(node.left));
+    const left = this.test(node.left);
     const leftBlock = this.block;
     this.branchIf(left, isAnd ? rhsLabel : endLabel, isAnd ? endLabel : rhsLabel);
     this.emitLabel(rhsLabel);
-    const right = this.toBool(this.visit(node.right));
+    const right = this.test(node.right);
     const rightBlock = this.block;
     this.branch(endLabel);
     this.emitLabel(endLabel);
@@ -530,6 +560,10 @@ class LLVMGenerator {
 
   // Pointer to name[index], after checking at run time that the index is in range.
   elementPointer(node) {
+    return this.within(node.parts?.target || node.range, () => this.checkedPointer(node));
+  }
+
+  checkedPointer(node) {
     const { ptr, type } = this.variable(node.name);
     const index = this.visit(node.index);
     const above = this.op('above', `fcmp ogt double ${index}, -1.000000`);
@@ -570,8 +604,10 @@ class LLVMGenerator {
 
   // --- Emitting ------------------------------------------------------------------
 
-  toBool(value) {
-    return this.op('boolcond', `fcmp une double ${value}, 0.000000`);
+  // Evaluates an expression and turns the result into an i1.
+  test(node) {
+    const value = this.visit(node);
+    return this.within(node.range, () => this.op('boolcond', `fcmp une double ${value}, 0.000000`));
   }
 
   fromBool(value) {
@@ -592,8 +628,8 @@ class LLVMGenerator {
   }
 
   string(value) {
-    if (!this.strings.has(value)) this.strings.set(value, `zmm.str.${this.strings.size}`);
-    return ref(this.strings.get(value), value);
+    if (!this.strings.has(value)) this.strings.set(value, { name: `zmm.str.${this.strings.size}`, range: this.range });
+    return ref(this.strings.get(value).name, value);
   }
 
   doubleLiteral(value) {
@@ -604,8 +640,8 @@ class LLVMGenerator {
     return `0x${view.getBigUint64(0).toString(16).toUpperCase().padStart(16, '0')}`;
   }
 
-  emit(line) {
-    this.lines.push(line);
+  emit(code) {
+    this.lines.push({ code, range: this.range });
   }
 
   op(hint, code) {
@@ -626,7 +662,7 @@ class LLVMGenerator {
   }
 
   emitLabel(label) {
-    this.lines.push(`${label}:`);
+    this.emit(`${label}:`);
     this.block = label;
     this.blockTerminated = false;
   }
@@ -640,20 +676,33 @@ class LLVMGenerator {
     return `${prefix}.${this.nextId++}`;
   }
 
-  generate() {
+  // Returns { code, ranges, runtime }: ranges has the source range behind each line, or null,
+  // and runtime lists the { start, end } line indexes that are library code.
+  output() {
     this.use('printf');
-    const declarations = Object.keys(DECLARATIONS).filter(n => this.used.has(n)).map(n => DECLARATIONS[n]);
-    const runtime = Object.keys(RUNTIME).filter(n => this.used.has(n)).map(n => RUNTIME[n].code);
-    return [
-      ...declarations,
-      '',
-      text('zmm.empty', ''),
+    const library = code => code.split('\n').map(line => ({ code: line, range: null }));
+    const pick = (from, take) => Object.keys(from).filter(n => this.used.has(n)).flatMap(n => library(take(from[n])));
+
+    const head = [...pick(DECLARATIONS, code => code), ...library(`\n${text('zmm.empty', '')}`)];
+    const program = [
       ...this.globalLines,
-      ...[...this.strings].map(([value, name]) => text(name, value)),
-      '',
-      ...this.functionLines,
-      ...runtime
-    ].join('\n');
+      ...[...this.strings].map(([value, { name, range }]) => ({ code: text(name, value), range })),
+      ...library(''),
+      ...this.functionLines
+    ];
+    const tail = pick(RUNTIME, entry => entry.code);
+
+    const lines = [...head, ...program, ...tail];
+    const programEnd = head.length + program.length;
+    return {
+      code: lines.map(line => line.code).join('\n'),
+      ranges: lines.map(line => line.range),
+      runtime: [{ start: 0, end: head.length }, { start: programEnd, end: lines.length }].filter(r => r.end > r.start)
+    };
+  }
+
+  generate() {
+    return this.output().code;
   }
 }
 

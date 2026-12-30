@@ -28,10 +28,29 @@ const SYMBOLS = {
   [TokenType.RBRACKET]: "]",
 };
 
+// What a node covers, end exclusive. Unlike loc, this never decides where an error is shown.
+// Hidden for the same reason.
+function setRange(node, range) {
+  if (node && !node.range) Object.defineProperty(node, "range", { value: range });
+  return node;
+}
+
+// The pieces of a block statement that output lines can point at, instead of all of it:
+// head is "while x > 0", tail is the closing brace, and so on.
+function setParts(node, parts) {
+  Object.defineProperty(node, "parts", { value: parts });
+  return node;
+}
+
+const between = (first, last) => ({
+  line: first.line, column: first.column, endLine: last.endLine, endColumn: last.endColumn,
+});
+
 class Parser {
   constructor(lexer) {
     this.currToken = null; // Current token
     this.peekToken = null; // Next token
+    this.lastToken = null; // Last token consumed that was not a newline
     this.lexer = lexer; // Lexer instance
     this.errors = [];
     this.diagnostics = []; // the same errors as { line, column, message }
@@ -117,7 +136,17 @@ class Parser {
     return true;
   }
 
+  // The source from a token up to where the parser is now.
+  since(token) {
+    return between(token, this.lastToken || token);
+  }
+
+  span(node, token) {
+    return setRange(node, this.since(token));
+  }
+
   nextToken() {
+    if (this.currToken && this.currToken.tokenKind !== TokenType.NEWLINE) this.lastToken = this.currToken;
     this.currToken = this.peekToken;
     this.peekToken = this.lexer.getToken();
     if (this.currToken && ![TokenType.EOF, TokenType.NEWLINE].includes(this.currToken.tokenKind)) {
@@ -162,6 +191,7 @@ class Parser {
 
   parseProgram() {
     this.nl(); // comments and blank lines may come first
+    const start = this.currToken;
     if (!this.checkToken(TokenType.START)) {
       this.reportError("Program must begin with start");
       return null;
@@ -182,20 +212,23 @@ class Parser {
       return null;
     }
     this.nextToken();
+    const end = this.lastToken;
     this.nl();
     if (!this.checkToken(TokenType.EOF)) {
       this.reportError("Unexpected code after end. Move it before end");
     }
-    return new ast.ProgramNode(statements);
+    const program = setRange(new ast.ProgramNode(statements), between(start, end));
+    return setParts(program, { head: between(start, start), tail: between(end, end) });
   }
 
   statement() {
     const token = this.currToken;
-    return locate(this.parseStatement(), token);
+    return this.span(locate(this.parseStatement(), token), token);
   }
 
   parseStatement() {
     let opener = this.currToken; // what an unclosed block is blamed on
+    const start = this.currToken;
     if (this.checkToken(TokenType.ERROR)) {
       this.nextToken();
       return null;
@@ -238,8 +271,10 @@ class Parser {
         this.nextToken();
         const expr = this.expression();
         if (!expr) return null;
-        if (isElement) return new ast.ArrayAssignmentNode(target.name, target.index, expr, op);
-        return new ast.AssignmentNode(target.name, new ast.BinOpNode(target, op, expr));
+        if (isElement) {
+          return setParts(new ast.ArrayAssignmentNode(target.name, target.index, expr, op), { target: target.range });
+        }
+        return new ast.AssignmentNode(target.name, this.span(new ast.BinOpNode(target, op, expr), start));
       }
       return new ast.ExpressionStatementNode(target);
     }
@@ -289,6 +324,7 @@ if (this.checkToken(TokenType.LET)) {
         this.recover();
         return null;
       }
+      const head = this.since(start);
       if (!this.match(TokenType.LBRACE)) return null;
       this.nl();
       const then_block = [];
@@ -300,13 +336,17 @@ if (this.checkToken(TokenType.LET)) {
       }
       this.match(TokenType.RBRACE);
       let else_block = null;
+      let otherwise = null;
       this.nl(); // else may start on its own line
       if (this.checkToken(TokenType.ELSE)) {
         opener = this.currToken;
+        otherwise = between(this.currToken, this.currToken);
         this.nextToken();
         if (this.checkToken(TokenType.IF)) {
           const elseIfNode = this.statement();
-          return new ast.IfNode(condition, then_block, elseIfNode ? [elseIfNode] : []);
+          return setParts(new ast.IfNode(condition, then_block, elseIfNode ? [elseIfNode] : []), {
+            head, otherwise, tail: this.since(this.lastToken),
+          });
         }
         if (!this.match(TokenType.LBRACE)) return null;
         this.nl();
@@ -319,7 +359,9 @@ if (this.checkToken(TokenType.LET)) {
         }
         this.match(TokenType.RBRACE);
       }
-      return new ast.IfNode(condition, then_block, else_block);
+      return setParts(new ast.IfNode(condition, then_block, else_block), {
+        head, otherwise, tail: this.since(this.lastToken),
+      });
     }
     if (this.checkToken(TokenType.WHILE)) {
       this.nextToken();
@@ -328,6 +370,7 @@ if (this.checkToken(TokenType.LET)) {
         this.recover();
         return null;
       }
+      const head = this.since(start);
       if (!this.match(TokenType.LBRACE)) return null;
       this.nl();
       const body = [];
@@ -338,13 +381,14 @@ if (this.checkToken(TokenType.LET)) {
         this.nl();
       }
       this.match(TokenType.RBRACE);
-      return new ast.WhileNode(condition, body);
+      return setParts(new ast.WhileNode(condition, body), { head, tail: this.since(this.lastToken) });
     }
 
 if (this.checkToken(TokenType.FOR)) {
   this.nextToken();
   // Parse init as either "let var = expr" or "var = expr"
   let init;
+  const initStart = this.currToken;
   if (this.checkToken(TokenType.LET)) {
     this.nextToken();
     const varName = this.currToken ? this.currToken.tokenText : "";
@@ -366,6 +410,8 @@ if (this.checkToken(TokenType.FOR)) {
     return null;
   }
   
+  this.span(init, initStart);
+
   if (!this.match(TokenType.COMMA)) return null;
   const condition = this.expression();
   if (!condition) return null;
@@ -373,9 +419,11 @@ if (this.checkToken(TokenType.FOR)) {
   
   // Parse increment as assignment or postfix operation
   let increment;
+  const stepStart = this.currToken;
   if (this.checkToken(TokenType.IDENT)) {
     const varName = this.currToken.tokenText;
     this.nextToken();
+    const counter = this.span(new ast.VarNode(varName), stepStart);
     if (this.checkToken(TokenType.EQ)) {
       this.nextToken();
       const expr = this.expression();
@@ -384,13 +432,13 @@ if (this.checkToken(TokenType.FOR)) {
     } else if (this.checkToken(TokenType.PLUSPLUS) || this.checkToken(TokenType.MINUSMINUS)) {
       const opToken = this.currToken;
       this.nextToken();
-      increment = new ast.PostfixOpNode(opToken, new ast.VarNode(varName));
+      increment = new ast.PostfixOpNode(opToken, counter);
     } else if (this.compoundOperator()) {
       const op = this.compoundOperator();
       this.nextToken();
       const expr = this.expression();
       if (!expr) return null;
-      increment = new ast.AssignmentNode(varName, new ast.BinOpNode(new ast.VarNode(varName), op, expr));
+      increment = new ast.AssignmentNode(varName, this.span(new ast.BinOpNode(counter, op, expr), stepStart));
     } else {
       this.reportError("Expected a step, like i++ or i += 2");
       return null;
@@ -400,6 +448,9 @@ if (this.checkToken(TokenType.FOR)) {
     return null;
   }
   
+  this.span(increment, stepStart);
+  const head = this.since(start);
+
   if (!this.match(TokenType.LBRACE)) return null;
   this.nl();
   const body = [];
@@ -410,7 +461,7 @@ if (this.checkToken(TokenType.FOR)) {
     this.nl();
   }
   this.match(TokenType.RBRACE);
-  return new ast.ForNode(init, condition, increment, body);
+  return setParts(new ast.ForNode(init, condition, increment, body), { head, tail: this.since(this.lastToken) });
 }
     if (this.checkToken(TokenType.BREAK)) {
       this.nextToken();
@@ -431,12 +482,14 @@ if (this.checkToken(TokenType.FOR)) {
       if (this.checkToken(TokenType.LPAREN)) {
         this.reportError("Expected { before (. Parameters go inside, like arg = (a, b)");
       }
+      const head = this.since(start);
       if (!this.match(TokenType.LBRACE)) {
         this.recover();
         return null;
       }
       this.nl();
       const params = [];
+      const paramRanges = [];
       if (this.checkToken(TokenType.ARG)) {
         this.nextToken();
         if (!this.match(TokenType.EQ)) {
@@ -456,6 +509,7 @@ if (this.checkToken(TokenType.FOR)) {
             }
             this.symbols.add(param);
             params.push(param);
+            paramRanges.push(between(this.lastToken, this.lastToken));
             if (this.checkToken(TokenType.COMMA)) {
               this.nextToken();
             } else {
@@ -477,7 +531,9 @@ if (this.checkToken(TokenType.FOR)) {
         this.nl();
       }
       this.match(TokenType.RBRACE);
-      return new ast.FunctionNode(name, params, body);
+      return setParts(new ast.FunctionNode(name, params, body), {
+        head, params: paramRanges, tail: this.since(this.lastToken),
+      });
     }
     if (this.checkToken(TokenType.RETURN)) {
       return this.return_statement();
@@ -520,6 +576,7 @@ if (this.checkToken(TokenType.FOR)) {
     ].includes(this.currToken?.tokenKind);
   }
   comparison() {
+    const start = this.currToken;
     let left = this.additive();
     if (!left) return null;
     while (this.isComparisonOperator()) {
@@ -527,7 +584,7 @@ if (this.checkToken(TokenType.FOR)) {
       this.nextToken();
       const right = this.additive();
       if (!right) return null;
-      left = new ast.BinOpNode(left, op, right);
+      left = this.span(new ast.BinOpNode(left, op, right), start);
     }
     return left;
   }
@@ -537,6 +594,7 @@ if (this.checkToken(TokenType.FOR)) {
   }
 
   logicalOr() {
+    const start = this.currToken;
     let node = this.logicalAnd();
     if (!node) return null;
     while (this.checkToken(TokenType.OR)) {
@@ -544,12 +602,13 @@ if (this.checkToken(TokenType.FOR)) {
       this.nextToken();
       const right = this.logicalAnd();
       if (!right) return null;
-      node = new ast.BinOpNode(node, op, right);
+      node = this.span(new ast.BinOpNode(node, op, right), start);
     }
     return node;
   }
 
   logicalAnd() {
+    const start = this.currToken;
     let node = this.bitwiseOr();
     if (!node) return null;
     while (this.checkToken(TokenType.AND)) {
@@ -557,12 +616,13 @@ if (this.checkToken(TokenType.FOR)) {
       this.nextToken();
       const right = this.bitwiseOr();
       if (!right) return null;
-      node = new ast.BinOpNode(node, op, right);
+      node = this.span(new ast.BinOpNode(node, op, right), start);
     }
     return node;
   }
 
   bitwiseOr() {
+    const start = this.currToken;
     let node = this.bitwiseXor();
     if (!node) return null;
     while (this.checkToken(TokenType.BITOR)) {
@@ -570,12 +630,13 @@ if (this.checkToken(TokenType.FOR)) {
       this.nextToken();
       const right = this.bitwiseXor();
       if (!right) return null;
-      node = new ast.BinOpNode(node, op, right);
+      node = this.span(new ast.BinOpNode(node, op, right), start);
     }
     return node;
   }
 
   bitwiseXor() {
+    const start = this.currToken;
     let node = this.bitwiseAnd();
     if (!node) return null;
     while (this.checkToken(TokenType.BITXOR)) {
@@ -583,12 +644,13 @@ if (this.checkToken(TokenType.FOR)) {
       this.nextToken();
       const right = this.bitwiseAnd();
       if (!right) return null;
-      node = new ast.BinOpNode(node, op, right);
+      node = this.span(new ast.BinOpNode(node, op, right), start);
     }
     return node;
   }
 
   bitwiseAnd() {
+    const start = this.currToken;
     let node = this.comparison();
     if (!node) return null;
     while (this.checkToken(TokenType.BITAND)) {
@@ -596,12 +658,13 @@ if (this.checkToken(TokenType.FOR)) {
       this.nextToken();
       const right = this.comparison();
       if (!right) return null;
-      node = new ast.BinOpNode(node, op, right);
+      node = this.span(new ast.BinOpNode(node, op, right), start);
     }
     return node;
   }
 
   additive() {
+    const start = this.currToken;
     let node = this.term();
     if (!node) return null;
     while (
@@ -612,12 +675,13 @@ if (this.checkToken(TokenType.FOR)) {
       this.nextToken();
       const term = this.term();
       if (!term) return null;
-      node = new ast.BinOpNode(node, op, term);
+      node = this.span(new ast.BinOpNode(node, op, term), start);
     }
     return node;
   }
 
   term() {
+    const start = this.currToken;
     let node = this.unary();
     if (!node) return null;
     while (
@@ -629,7 +693,7 @@ if (this.checkToken(TokenType.FOR)) {
       this.nextToken();
       const unary = this.unary();
       if (!unary) return null;
-      node = new ast.BinOpNode(node, op, unary);
+      node = this.span(new ast.BinOpNode(node, op, unary), start);
     }
     return node;
   }
@@ -642,7 +706,7 @@ if (this.checkToken(TokenType.FOR)) {
       const opToken = this.currToken;
       this.nextToken(); // consume ++ or --
       const inner = this.unary(); // allow chaining: ++(++x)
-      return inner ? new ast.PrefixOpNode(opToken, inner) : null;
+      return inner ? this.span(new ast.PrefixOpNode(opToken, inner), opToken) : null;
     }
     // next: unary + - and !
     if (
@@ -653,7 +717,7 @@ if (this.checkToken(TokenType.FOR)) {
       const opToken = this.currToken;
       this.nextToken();
       const operand = this.unary();
-      return operand ? new ast.UnaryOpNode(opToken, operand) : null;
+      return operand ? this.span(new ast.UnaryOpNode(opToken, operand), opToken) : null;
     }
     // fallback to numbers/idents/paren
     return this.primary();
@@ -752,7 +816,7 @@ if (this.checkToken(TokenType.FOR)) {
       if (!ends.includes(this.currToken.tokenKind)) this.nextToken();
       return null;
     }
-    locate(node, start);
+    this.span(locate(node, start), start);
     // Postfix operators
     while (
       this.checkToken(TokenType.PLUSPLUS) ||
@@ -760,7 +824,7 @@ if (this.checkToken(TokenType.FOR)) {
     ) {
       const opToken = this.currToken;
       this.nextToken();
-      node = new ast.PostfixOpNode(opToken, node);
+      node = this.span(new ast.PostfixOpNode(opToken, node), start);
     }
     return node;
   }

@@ -109,6 +109,15 @@ class Lexer {
     }
 
     getToken() {
+        const token = this.readToken();
+        // The lexer now sits just past the token. At the end of the file there is no next
+        // character, so the column still points at the last one.
+        token.endLine = this.line;
+        token.endColumn = this.currPos >= this.source.length ? this.column + 1 : this.column;
+        return token;
+    }
+
+    readToken() {
         this.skipAllWhiteSpacesandComments();
 
         const start_line = this.line;

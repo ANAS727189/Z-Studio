@@ -33,6 +33,14 @@ export function goTo({ editor }: EditorInstance, { line, column }: CodeLocation)
 export function useProblems(instance: EditorInstance | null, diagnostics: Diagnostic[]) {
   const [problems, setProblems] = useState<Diagnostic[]>([]);
 
+  // Each file has its own model, which would otherwise keep its marks until it is opened again.
+  useEffect(() => {
+    if (!instance) return;
+    const { editor, monaco } = instance;
+    const listener = editor.onDidChangeModel(() => monaco.editor.removeAllMarkers(OWNER));
+    return () => listener.dispose();
+  }, [instance]);
+
   useEffect(() => {
     const model = instance?.editor.getModel();
     if (!instance || !model) return;
