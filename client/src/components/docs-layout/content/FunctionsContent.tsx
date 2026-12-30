@@ -24,7 +24,7 @@ export const FunctionsContent = () => (
 }
 
 // Function call
-solve(5, 3);`}
+print(solve(5, 3))`}
         </pre>
       </div>
     </div>

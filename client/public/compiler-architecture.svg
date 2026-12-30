@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 344" width="760" height="344" font-family="Recursive, system-ui, sans-serif" font-size="17" fill="#f5f7fb" text-anchor="middle">
+  <title>Compiler</title>
+  <defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" orient="auto"><path d="M1 1 9 5 1 9" fill="none" stroke="#7cc6f8" stroke-width="1.5"/></marker></defs>
+  <rect width="760" height="344" rx="12" fill="#171d30"/>
+  <rect x="24" y="40" width="120" height="64" rx="10" fill="#2a3350" stroke="#7cc6f8" stroke-width="1.5"/>
+  <text x="84" y="78">Program</text>
+  <rect x="200" y="40" width="100" height="64" rx="10" fill="#2a3350" stroke="#7cc6f8" stroke-width="1.5"/>
+  <text x="250" y="78">Lexer</text>
+  <rect x="380" y="40" width="100" height="64" rx="10" fill="#2a3350" stroke="#7cc6f8" stroke-width="1.5"/>
+  <text x="430" y="78">Parser</text>
+  <rect x="596" y="40" width="140" height="64" rx="10" fill="#2a3350" stroke="#7cc6f8" stroke-width="1.5"/>
+  <text x="666" y="67">Scopes</text>
+  <text x="666" y="89">and types</text>
+  <path d="M144 72H198" fill="none" stroke="#7cc6f8" stroke-width="1.5" marker-end="url(#arrow)"/>
+  <path d="M300 72H378" fill="none" stroke="#7cc6f8" stroke-width="1.5" marker-end="url(#arrow)"/>
+  <path d="M480 72H594" fill="none" stroke="#7cc6f8" stroke-width="1.5" marker-end="url(#arrow)"/>
+  <text x="339" y="60" font-size="15">tokens</text>
+  <text x="537" y="60" font-size="15">syntax tree</text>
+  <path d="M666 104V222" fill="none" stroke="#7cc6f8" stroke-width="1.5" marker-end="url(#arrow)"/>
+  <text x="560" y="146" font-size="15">checked syntax tree</text>
+  <path d="M134 180H666" fill="none" stroke="#7cc6f8" stroke-width="1.5"/>
+  <path d="M134 180V222" fill="none" stroke="#7cc6f8" stroke-width="1.5" marker-end="url(#arrow)"/>
+  <path d="M400 180V222" fill="none" stroke="#7cc6f8" stroke-width="1.5" marker-end="url(#arrow)"/>
+  <rect x="24" y="224" width="220" height="64" rx="10" fill="#2a3350" stroke="#7cc6f8" stroke-width="1.5"/>
+  <text x="134" y="262">C</text>
+  <rect x="290" y="224" width="220" height="64" rx="10" fill="#2a3350" stroke="#7cc6f8" stroke-width="1.5"/>
+  <text x="400" y="262">LLVM IR</text>
+  <rect x="556" y="224" width="180" height="64" rx="10" fill="#2a3350" stroke="#7cc6f8" stroke-width="1.5"/>
+  <text x="646" y="262">WebAssembly</text>
+  <text x="134" y="316" font-size="15">for reading, or a C compiler</text>
+  <text x="400" y="316" font-size="15">run by lli on the server</text>
+  <text x="646" y="316" font-size="15">runs in your browser</text>
+</svg>

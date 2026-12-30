@@ -1,0 +1,15 @@
+start
+  // print always ends the line, so each row is built as one string.
+  let rows = 8
+
+  for row = 1, row <= rows, row++ {
+    let line = ""
+    for space = row, space < rows, space++ {
+      line += " "
+    }
+    for star = 0, star < row, star++ {
+      line += "* "
+    }
+    print(line)
+  }
+end

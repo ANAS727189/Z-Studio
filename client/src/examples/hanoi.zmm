@@ -1,0 +1,20 @@
+start
+  // Move a tower from A to C, one disk at a time, never a larger disk on a smaller one.
+  let moves = 0
+
+  fun hanoi {
+    arg = (disks, from, to, spare)
+    if disks == 0 {
+      return 0
+    }
+    // Clear the way, move the largest disk, then put the rest back on top.
+    hanoi(disks - 1, from, spare, to)
+    moves++
+    print(moves + ". disk " + disks + ": " + from + " -> " + to)
+    hanoi(disks - 1, spare, to, from)
+    return 0
+  }
+
+  hanoi(4, "A", "C", "B")
+  print("Done in " + moves + " moves.")
+end

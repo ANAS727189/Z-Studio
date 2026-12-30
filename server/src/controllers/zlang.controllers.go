@@ -23,7 +23,7 @@ func (c *ZLangController) CompileZLang(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	code, validationError := schema.ValidateZLangPayload(body)
+	payload, validationError := schema.ValidateZLangPayload(body)
 	if validationError != "" {
 		httpx.WriteJSON(w, http.StatusBadRequest, map[string]any{
 			"success": false,
@@ -32,20 +32,19 @@ func (c *ZLangController) CompileZLang(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	compilerOutput, programOutput, compileErr := c.Service.Run(code)
-	if compileErr != nil {
+	result, runErr := c.Service.Run(r.Context(), payload.Code, payload.Stdin)
+	if runErr != nil {
 		httpx.WriteJSON(w, http.StatusBadRequest, map[string]any{
-			"success":     false,
-			"error":       compileErr.Message,
-			"logs":        compileErr.Logs,
-			"suggestions": compileErr.Suggestions,
+			"success":       false,
+			"error":         runErr.Message,
+			"programOutput": runErr.Output,
 		})
 		return
 	}
 
 	httpx.WriteJSON(w, http.StatusOK, map[string]any{
-		"success":        true,
-		"compilerOutput": compilerOutput,
-		"programOutput":  programOutput,
+		"success":       true,
+		"programOutput": result.Output,
+		"time":          result.Duration.Seconds(),
 	})
 }

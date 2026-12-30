@@ -39,8 +39,8 @@ for a = 2, a < 10, a++ {
       </div>
     </div>
     <div className="bg-gray-900 p-6 rounded-lg border border-gray-800 mb-6">
-      <h3 className="text-xl font-semibold text-white mb-4">break Keyword</h3>
-      <p className="text-gray-300 mb-4">Used to exit loops prematurely.</p>
+      <h3 className="text-xl font-semibold text-white mb-4">break and continue</h3>
+      <p className="text-gray-300 mb-4">break leaves a loop early. continue skips to its next turn.</p>
       <div className="bg-black p-4 rounded-lg">
         <pre className="text-gray-300">
 {`start

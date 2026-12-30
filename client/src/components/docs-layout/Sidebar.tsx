@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { ChevronRight, ChevronDown, Code, Settings, Layers, Play} from 'lucide-react';
+import { ChevronRight, ChevronDown, Code, Settings, Layers, Menu, Play} from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 
 interface SidebarProps {
@@ -9,6 +9,7 @@ interface SidebarProps {
 
 const Sidebar: React.FC<SidebarProps> = ({ activeSection, setActiveSection }) => {
   const navigate = useNavigate();
+  const [isMenuOpen, setIsMenuOpen] = useState(false); // small screens only
   type SectionId = 'getting-started' | 'language' | 'architecture' | 'editor';
   const [expandedSections, setExpandedSections] = useState<Record<SectionId, boolean>>({
     'getting-started': true,
@@ -71,20 +72,28 @@ const Sidebar: React.FC<SidebarProps> = ({ activeSection, setActiveSection }) =>
   ];
 
   return (
-    <div className="w-64 bg-[#060111] border-r border-gray-800 min-h-screen overflow-y-auto">
+    <div className="w-full md:w-64 shrink-0 bg-[#060111] border-b md:border-b-0 md:border-r border-gray-800 md:min-h-screen overflow-y-auto">
       <div className="p-4 border-b border-gray-800">
-        <div className="flex items-center space-x-2">
+        <div className="flex items-center justify-between">
           {/* <Zap className="w-6 h-6 text-purple-400" /> */}
           <h1 
           onClick={() => navigate('/')}
           className="text-xl font-bold text-white cursor-pointer">
             <img src='/z-studio-new-1.jpg' width={140} height={50} />
           </h1>
+          <button
+            onClick={() => setIsMenuOpen(open => !open)}
+            aria-label="Toggle docs menu"
+            aria-expanded={isMenuOpen}
+            className="md:hidden p-2 text-gray-300 hover:text-white"
+          >
+            <Menu className="w-5 h-5" />
+          </button>
         </div>
         <p className="text-gray-400 text-sm mt-1">Documentation</p>
       </div>
       
-      <nav className="p-4">
+      <nav className={`p-4 md:block ${isMenuOpen ? '' : 'hidden'}`}>
         {menuItems.map(section => (
           <div key={section.id} className="mb-4">
             <button
@@ -107,7 +116,10 @@ const Sidebar: React.FC<SidebarProps> = ({ activeSection, setActiveSection }) =>
                 {section.items.map(item => (
                   <button
                     key={item.id}
-                    onClick={() => setActiveSection(item.id)}
+                    onClick={() => {
+                      setActiveSection(item.id);
+                      setIsMenuOpen(false);
+                    }}
                     className={`block w-full text-left px-3 py-2 rounded-md text-sm transition-colors ${
                       activeSection === item.id
                         ? 'bg-purple-600 text-white'

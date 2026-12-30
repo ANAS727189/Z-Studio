@@ -1,0 +1,27 @@
+start
+  // Parameters are listed in arg.
+  fun power {
+    arg = (base, exponent)
+    let result = 1
+    for i = 0, i < exponent, i++ {
+      result *= base
+    }
+    return result
+  }
+
+  // A function can return a string and take one too.
+  fun repeat {
+    arg = (text, times)
+    let result = ""
+    for i = 0, i < times, i++ {
+      result += text
+    }
+    return result
+  }
+
+  print(repeat("-", 16))
+  for n = 0, n <= 10, n += 2 {
+    print("2 to the " + n + " = " + power(2, n))
+  }
+  print(repeat("-", 16))
+end

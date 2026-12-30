@@ -10,6 +10,11 @@ export default defineConfig({
     resolve: {
     alias: {
       "@": path.resolve(__dirname, "./src"),
+      // The Z-- compiler is plain JavaScript, so the browser runs the same code as the server.
+      "@compiler": path.resolve(__dirname, "../Compiler/src"),
     },
+  },
+  server: {
+    fs: { allow: [".."] },
   },
 })

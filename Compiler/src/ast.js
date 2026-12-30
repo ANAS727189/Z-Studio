@@ -19,14 +19,17 @@ class AssignmentNode extends ASTNode {
 }
 
 class ArrayAssignmentNode extends ASTNode {
-    constructor(name, index, expr) {
+    // op is set for compound assignment such as a[i] += 1
+    constructor(name, index, expr, op = null) {
         super();
         this.name = name;
         this.index = index;
         this.expr = expr;
+        this.op = op;
     }
 }
 
+// expr is null for a declaration without a value: let x
 class LetNode extends ASTNode {
     constructor(name, expr) {
         super();
@@ -115,6 +118,12 @@ class BreakNode extends ASTNode {
     }
 }
 
+class ContinueNode extends ASTNode {
+    constructor() {
+        super();
+    }
+}
+
 // In FunctionNode:
 // this.params: string[]
 // this.body: ASTNode[]
@@ -196,9 +205,21 @@ class ExpressionStatementNode extends ASTNode {
   }
 }
 
+// Names each kind of node explicitly, because a minified build renames the classes.
+const kinds = {
+    ProgramNode, AssignmentNode, ArrayAssignmentNode, LetNode, ArrayLiteralNode,
+    ArrayAccessNode, PrintNode, InputNode, IfNode, WhileNode,
+    ForNode, BreakNode, ContinueNode, FunctionNode, CallNode,
+    PrefixOpNode, PostfixOpNode, ReturnNode, BinOpNode, UnaryOpNode,
+    NumberNode, StringNode, BooleanNode, VarNode, ExpressionStatementNode
+};
+for (const [kind, nodeClass] of Object.entries(kinds)) {
+    Object.defineProperty(nodeClass.prototype, 'kind', { value: kind });
+}
+
 export {
-    ProgramNode, AssignmentNode, ArrayAssignmentNode, LetNode, ArrayLiteralNode, ArrayAccessNode,
-    PrintNode, InputNode, IfNode, WhileNode, ForNode, BreakNode,
+    ASTNode, ProgramNode, AssignmentNode, ArrayAssignmentNode, LetNode, ArrayLiteralNode, ArrayAccessNode,
+    PrintNode, InputNode, IfNode, WhileNode, ForNode, BreakNode, ContinueNode,
     FunctionNode, CallNode, PrefixOpNode, PostfixOpNode, ReturnNode, BinOpNode, UnaryOpNode, 
     NumberNode, StringNode, BooleanNode, VarNode, ExpressionStatementNode
 };

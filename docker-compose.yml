@@ -17,11 +17,12 @@ services:
       dockerfile: server/Dockerfile
     ports:
       - "7000:7000"
+    env_file:
+      - path: server/.env # the Judge0 settings, only needed for languages other than Z--
+        required: false
     environment:
       - PORT=7000
       - COMPILER_PATH=/app/Compiler/src/index.js
-    volumes:
-      - ./tmp:/tmp
     networks:
       - zstudio
 

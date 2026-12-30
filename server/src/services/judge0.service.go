@@ -4,13 +4,20 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
+	"log"
 	"net/http"
 	"strings"
 	"time"
 
 	"zstudio/server/src/schema"
+)
+
+var (
+	ErrJudge0NotConfigured = errors.New("Running this language is not set up on this server. Z-- still works.")
+	errJudge0Unavailable   = errors.New("The service that runs this language is not available right now.")
 )
 
 type Judge0Service struct {
@@ -34,6 +41,9 @@ func NewJudge0Service(baseURI, apiKey, apiHost string, outboundLimiter *Outbound
 }
 
 func (s *Judge0Service) CompileWithJudge0(ctx context.Context, payload schema.Judge0CompilePayload) (any, error) {
+	if s.Judge0BaseURI == "" {
+		return nil, ErrJudge0NotConfigured
+	}
 	if s.OutboundLimiter != nil {
 		if err := s.OutboundLimiter.Wait(ctx); err != nil {
 			return nil, err
@@ -41,13 +51,13 @@ func (s *Judge0Service) CompileWithJudge0(ctx context.Context, payload schema.Ju
 	}
 
 	url := fmt.Sprintf("%s/submissions?base64_encoded=false&wait=true", strings.TrimRight(s.Judge0BaseURI, "/"))
-	// fmt.Printf("URL: %s\n", url)
-	// fmt.Printf("Payload: %+v\n", payload)
-	// fmt.Printf("Host: %s\n", s.RapidAPIHostName)
 	return s.doRequest(ctx, http.MethodPost, url, payload)
 }
 
 func (s *Judge0Service) CheckSystemInfo(ctx context.Context) (any, error) {
+	if s.Judge0BaseURI == "" {
+		return nil, ErrJudge0NotConfigured
+	}
 	url := fmt.Sprintf("%s/about", strings.TrimRight(s.Judge0BaseURI, "/"))
 	return s.doRequest(ctx, http.MethodGet, url, nil)
 }
@@ -72,7 +82,8 @@ func (s *Judge0Service) doRequest(ctx context.Context, method, url string, paylo
 
 	resp, err := s.HTTPClient.Do(req)
 	if err != nil {
-		return nil, err
+		log.Printf("Judge0 request failed: %v", err)
+		return nil, errJudge0Unavailable
 	}
 	defer resp.Body.Close()
 
@@ -82,12 +93,12 @@ func (s *Judge0Service) doRequest(ctx context.Context, method, url string, paylo
 	}
 
 	if resp.StatusCode >= http.StatusBadRequest {
-	return nil, fmt.Errorf(
-		"Judge0 error: status=%d body=%s",
-		resp.StatusCode,
-		string(responseBody),
-	)
-}
+		log.Printf("Judge0 error: status=%d body=%s", resp.StatusCode, responseBody)
+		if resp.StatusCode == http.StatusTooManyRequests {
+			return nil, errors.New("The daily limit for this language has been reached. Z-- still works.")
+		}
+		return nil, errJudge0Unavailable
+	}
 
 	if len(responseBody) == 0 {
 		return map[string]any{}, nil

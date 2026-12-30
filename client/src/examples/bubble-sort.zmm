@@ -1,0 +1,36 @@
+start
+  // Swap neighbours that are in the wrong order. After each pass the largest
+  // number left has reached its place, so the next pass can stop earlier.
+  let values = [42, 7, 19, 3, 88, 25, 61, 10]
+  let size = 8
+
+  // Arrays cannot be passed to functions, but functions can read global ones.
+  fun show {
+    arg = (label)
+    let line = label
+    for i = 0, i < size, i++ {
+      line += " " + values[i]
+    }
+    print(line)
+  }
+
+  show("Start: ")
+
+  for last = size - 1, last > 0, last-- {
+    let swapped = false
+    for i = 0, i < last, i++ {
+      if values[i] > values[i + 1] {
+        let held = values[i]
+        values[i] = values[i + 1]
+        values[i + 1] = held
+        swapped = true
+      }
+    }
+    if !swapped {
+      break
+    }
+    show("Pass " + (size - last) + ":")
+  }
+
+  show("Sorted:")
+end

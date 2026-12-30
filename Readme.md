@@ -1,9 +1,8 @@
 # Z Studio
 
-[![Release Version](https://img.shields.io/badge/v-1.0.0-blue.svg)](https://github.com/yourusername/Z-studio/releases)
-[![License](https://img.shields.io/badge/license-MIT-green.svg)](./LICENSE)
+[![Release Version](https://img.shields.io/badge/v-1.0.0-blue.svg)](https://github.com/ANAS727189/Z-Studio/releases)
 
-**Z Studio** is a full-stack development ecosystem for the **Z--** programming language designed to deliver a seamless authoring, compilation, and execution experience. Whether you're writing language tutorials, building algorithms, or exploring new language features, Z Studio brings compiler theory and modern web-IDE convenience together in one unified platform.
+**Z Studio** is a full-stack development ecosystem for the **Z--** programming language with an online editor and a compiler written from scratch. It is a student project for learning how languages and compilers work, not for production.
 
 ---
 
@@ -20,38 +19,44 @@
 ## Key Features
 
 **Custom Language: Z--**
-* Minimal and expressive syntax with `start`/`end` blocks, `let` declarations, and first-class functions (`fun`).
-* Built-in control structures (`if`/`else`, `else if`, `while`, `for`, `break`).
-* Static typing with type inference and support for integers, floats, booleans, and strings.
+* Minimal and expressive syntax with `start`/`end` blocks, `let` declarations, and functions (`fun`).
+* Built-in control structures (`if`/`else`, `else if`, `while`, `for`, `break`, `continue`).
+* Static typing with type inference for numbers, booleans, strings and arrays.
 * Rich literals: decimal, hexadecimal (`0x`), binary (`0b`), octal (`0o`).
-* Unary operators: `++`, `--`, and unary minus (`-x`).
+* Unary operators: `++`, `--`, `!` and unary minus (`-x`), plus compound assignment (`+=`, `-=`, `*=`, `/=`, `%=`).
 * Arrays with index-based read/write, string concatenation.
 
 
 **From-Scratch Compiler**
-1. Lexer ➔ 2. Parser ➔ 3. AST ➔ 4. C Code Generator ➔ 5. LLVM IR Generator
+1. Lexer ➔ 2. Parser ➔ 3. AST ➔ 4. Type Analysis ➔ 5. C, LLVM IR and WebAssembly Generators
 
 
 * Implements key compiler stages by hand for learning and extensibility.
 * Generates human-readable C code for portability and LLVM IR for optimizations.
-* Dead-code elimination and basic AST optimizations.
+* Generates WebAssembly, which is what runs when you press Run.
+* Underlines type errors, undefined names and wrong argument counts in the editor as you type.
 
 
 **Modern Web-Based Editor**
-* Real-time syntax highlighting for Z-- and popular languages (C++, Java, Python, JavaScript, Go, Rust).
-* Integrated console with stdin/stdout capture and error reporting.
-* Auto-save, multi-file support, and keyboard shortcuts.
+* Real-time syntax highlighting for Z-- and popular languages (C, C++, Java, Python, JavaScript, Go, Rust).
+* Runs Z-- in your browser, in a web worker. Your code is not sent to a server.
+* Shows output while the program runs, with a Stop button. Programs are stopped after 60 seconds, and output is cut at 1 MB.
+* `input()` in a Z-- program reads from the Standard Input box first. When that runs out, the program waits and you type in the output, like in a terminal. Other languages only read the box.
+* A Compiler panel with the tokens, syntax tree, LLVM IR, C and WebAssembly of a Z-- program, each linked to the source line it came from.
+* Auto-save in your browser, multiple files, and Ctrl+S to save by hand.
+* Share links that hold the code, language and input after the `#`, so nothing is stored on a server.
+* Example programs that open in a new tab. They live in `client/src/examples/`, listed in `examples.json`, with expected outputs in `Compiler/test/examples/`.
 
 
-**Server Backend**
+**Server Backend** (the editor needs it only for languages other than Z--)
 * Go-powered API routes:
-* `/z-lang/compile` ➔ compiles Z-- via the custom backend.
-* `/judge0/compile` ➔ proxies to Judge0 for multi-language compilation (C++, Java, Python, Go etc.).
-* Dead-code filtering, request queuing, and secure sandboxing.
+* `/api/zlang/compile` ➔ compiles and runs Z-- with LLVM, for other clients.
+* `/api/judge0/compile` ➔ proxies to Judge0 for multi-language compilation (C, C++, Java, Python, JavaScript, Go and Rust).
+* Rate limiting, and limits of 10 seconds, 512 MB of memory and 1 MB of output on every Z-- program it runs.
 
 
 **Multi-Language Support** via Judge0
-* Easily run, test, and share code in C, C++, Java, Python, JavaScript, Go, Rust, and more.
+* Easily run, test, and share code in C, C++, Java, Python, JavaScript, Go and Rust.
 
 
 
@@ -63,8 +68,8 @@
 Z-studio/
 ├── client/      # React + Tailwind web IDE
 ├── server/      # Go backend API routes
-├── compiler/    # Z-- compiler modules (lexer, parser, AST, codegen)
-└── docs/        # Documentation site with architecture diagrams
+├── Compiler/    # Z-- compiler modules (lexer, parser, AST, codegen)
+└── docs/        # Language reference, architecture notes and diagrams
 
 ```
 
@@ -74,46 +79,57 @@ Z-studio/
 
 ### Prerequisites
 
-* **Node.js** (>= 16.x)
-* **Go** (>= 1.22)
-* **npm** or **pnpm**
+* **Node.js** (>= 22.12)
+* **Go** (>= 1.22), for the server
+* **LLVM**, for the `lli` command. The compiler tests and `/api/zlang/compile` use it
+* **npm**
 
 ### Clone and Install
 
 ```bash
-git clone https://github.com/yourusername/Z-studio.git
-cd Z-studio
-npm install
+git clone https://github.com/ANAS727189/Z-Studio.git
+cd Z-Studio
 
-cd client && npm install
-cd ../compiler && npm install
+(cd client && npm install)
+(cd Compiler && npm install)
 
 ```
 
 ### Run in Development
 
-**1. Start compiler backend**
+Create `client/.env` containing `VITE_API_BASE_URL=http://localhost:3000`, then:
+
+**1. Launch the web IDE**. This is all you need to run Z--
 
 ```bash
-cd compiler && npm run watch
-
+cd client && npm run dev
 ```
 
-**2. Launch server API**
+**2. Launch the server API** in another terminal, to run the other languages
 
 ```bash
-cd ../server && go run ./src/main.go
-
+cd server && go run ./src/main.go
 ```
 
-**3. Launch web IDE (client)**
+The other languages run on [Judge0](https://judge0.com), so the server needs to know which Judge0 to use. Set these in
+`server/.env` or in the environment. Z-- needs none of them.
+
+| Variable | Value |
+|----------|-------|
+| `JUDGE0_BASE_URI` | Address of the Judge0 API, starting with `https://` or `http://`. Always needed |
+| `RAPID_API_KEY` | Your RapidAPI key. Only for Judge0 on RapidAPI |
+| `RAPID_API_URI` | The RapidAPI host name, without `https://`. Only for Judge0 on RapidAPI |
+
+Without `JUDGE0_BASE_URI`, running one of these languages says that it is not set up on this server.
+
+Open `http://localhost:5173` to start coding in Z--!
+
+### Run the Tests
 
 ```bash
-cd ../client && npm run dev
-
+(cd Compiler && npx vitest run)
+(cd server && go test ./...)
 ```
-
-Open `http://localhost:3000` to start coding in Z--!
 
 ---
 
@@ -138,10 +154,7 @@ project setup and usage.
 
 ```text
 start
-  fun main {
-    print("Hello, Z-- World!")
-    return 0
-  }
+  print("Hello, Z-- World!")
 end
 
 ```
@@ -166,7 +179,8 @@ start
   let n
   print("How many Fibonacci numbers?")
   input(n)
-  let a = 0, b = 1
+  let a = 0
+  let b = 1
   while n > 0 {
     print(a)
     let c = a + b

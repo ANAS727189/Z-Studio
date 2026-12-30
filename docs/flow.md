@@ -11,66 +11,21 @@
 
 ## Big Picture Flow
 
-This is the journey of a Z-- program from the user's keyboard to execution.
+```
+You type a program and press Run
+        |
+        v
+Web worker in your browser
+  source -> tokens -> AST -> types and scopes -> WebAssembly
+        |
+        v
+WebAssembly runs, and output appears as it is printed
+        |
+        v
+If it needs more input than the box had, it waits for a line, then runs again with it
+```
 
-```
-┌─────────────────────────────────────────────────────────────────────────┐
-│                           THE JOURNEY OF Z-- CODE                         │
-├─────────────────────────────────────────────────────────────────────────┤
-│                                                                         │
-│  [User]                                                                 │
-│     │                                                                   │
-│     │ types "start\n  let x = 5\n  print(x)\nend"                       │
-│     │                                                                   │
-│     ▼                                                                   │
-│  ┌─────────────┐                                                         │
-│  │   Browser   │  (React + Monaco Editor)                               │
-│  └──────┬──────┘                                                         │
-│         │                                                                │
-│         │ POST /api/zlang/compile                                        │
-│         │ { "code": "..." }                                             │
-│         │                                                                │
-│         ▼                                                                │
-│  ┌─────────────┐                                                         │
-│  │ Go Server   │  (Validates, orchestrates)                            │
-│  └──────┬──────┘                                                         │
-│         │                                                                │
-│         │ writes input.z--                                              │
-│         │ runs: node compiler.js input.z-- output                       │
-│         │                                                                │
-│         ▼                                                                │
-│  ┌──────────────────────────────────────┐                               │
-│  │         Z-- COMPILER                 │                               │
-│  │  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~       │                               │
-│  │  LEXER → PARSER → AST               │                               │
-│  │       ↓         ↓       ↓            │                               │
-│  │   Tokens    Tree    C Code + LLVM   │                               │
-│  └──────┬───────────────────────────────┘                               │
-│         │                                                                │
-│         │ outputs: output.c, output.ll                                 │
-│         │                                                                │
-│         │ runs: lli output.ll                                           │
-│         ▼                                                                │
-│  ┌─────────────┐                                                         │
-│  │ lli (LLVM)  │  Executes the program                                 │
-│  └──────┬──────┘                                                         │
-│         │                                                                │
-│         │ stdout: "5.00"                                                │
-│         │                                                                │
-│         ◄─────────────────────────────────────────────                  │
-│  Go Server                                                                │
-│         │                                                                │
-│         │ { "success": true, "programOutput": "5.00" }                 │
-│         │                                                                │
-│         ◄──────────────────────────────────────────────                 │
-│  Browser                                                                  │
-│         │                                                                │
-│         │ displays "5.00" in console                                    │
-│         │                                                                │
-│  [User sees output]                                                       │
-│                                                                         │
-└─────────────────────────────────────────────────────────────────────────┘
-```
+The LLVM IR and C in the Compiler panel come from the same AST, and the WebAssembly there is the module that runs, printed as text. To run the IR yourself, use the command line and `lli`.
 
 ---
 
@@ -115,16 +70,19 @@ This is the internal workings of the Z-- compiler.
 **Token types defined in** `Compiler/src/token.js`:
 
 ```
-Keywords (101-113):
-  START, END, LET, PRINT, INPUT, IF, ELSE, WHILE, FOR, BREAK, FUN, ARG, RETURN
+Keywords (101-114):
+  START, END, LET, PRINT, INPUT, IF, ELSE, WHILE, FOR, BREAK, FUN, ARG, RETURN, CONTINUE
 
 Operators (201-213):
   EQ(=), PLUS(+), MINUS(-), ASTERISK(*), SLASH(/)
   EQEQ(==), NOTEQ(!=), LT(<), GT(>), LTEQ(<=), GTEQ(>=)
   PLUSPLUS(++), MINUSMINUS(--)
 
-Logical & Bitwise (214-219):
-  AND(&&), OR(||), BITAND(&), BITOR(|), BITXOR(^), MOD(%)
+Logical & Bitwise (214-220):
+  AND(&&), OR(||), MOD(%), BITAND(&), BITOR(|), BITXOR(^), NOT(!)
+
+Compound assignment (221-225):
+  PLUSEQ(+=), MINUSEQ(-=), ASTERISKEQ(*=), SLASHEQ(/=), MODEQ(%=)
 
 Delimiters (301-307):
   LBRACE({), RBRACE(}), LPAREN((), RPAREN()))
@@ -167,7 +125,7 @@ Each grammar construct has a function:
 - `comparison()` - handles ==, !=, <, >, etc.
 - `additive()` - handles + and -
 - `term()` - handles *, /, %
-- `unary()` - handles ++, --, +x, -x
+- `unary()` - handles ++x, --x, +x, -x, !x
 - `primary()` - handles numbers, strings, identifiers, parentheses
 
 **Grammar rules (simplified):**
@@ -175,24 +133,26 @@ Each grammar construct has a function:
 ```
 program      → "start" statement* "end"
 statement    → let_stmt | assign_stmt | array_assign | print | input | 
-               if_stmt | while_stmt | for_stmt | break | fun_def | return | expr_stmt
+               if_stmt | while_stmt | for_stmt | break | continue | fun_def | return | expr_stmt
 
 let_stmt     → "let" IDENT [ "=" expression ]
-assign_stmt  → IDENT "=" expression
-array_assign → IDENT "[" expression "]" "=" expression
+assign_stmt  → IDENT assign_op expression
+array_assign → IDENT "[" expression "]" assign_op expression
+assign_op    → "=" | "+=" | "-=" | "*=" | "/=" | "%="
 
-print        → "print" (STRING | expression)
+print        → "print" expression
 input        → "input" "(" IDENT ")"
 
 if_stmt      → "if" expression "{" statement* "}" 
                ["else" ("{" statement* "}" | if_stmt)]
 
 while_stmt   → "while" expression "{" statement* "}"
-for_stmt     → "for" (let_stmt | assign) "," expression "," increment "{" statement* "}"
-increment    → IDENT ("=" expression | "++" | "--")
+for_stmt     → "for" ["let"] IDENT "=" expression "," expression "," increment "{" statement* "}"
+increment    → IDENT (assign_op expression | "++" | "--")
 
 break        → "break"
-fun_def      → "fun" IDENT "{" "arg" "=" "(" [IDENT (, IDENT)*] ")" statement* "}"
+continue     → "continue"
+fun_def      → "fun" IDENT "{" ["arg" "=" "(" [IDENT (, IDENT)*] ")"] statement* "}"
 return       → "return" [expression]
 
 expression   → logical_or
@@ -204,7 +164,8 @@ bitwise_and  → comparison ( "&" comparison )*
 comparison   → additive ( ("=="|"!="|"<"|">"|"<="|">=") additive )*
 additive     → term ( ("+"|"-") term )*
 term         → unary ( ("*"|"/"|"%") unary )*
-unary        → ("++"|"--"|"-"|"+") unary | primary
+unary        → ("++"|"--"|"-"|"+"|"!") unary | postfix
+postfix      → primary ("++" | "--")*
 primary      → NUMBER | STRING | BOOLEAN | IDENT | 
                IDENT "(" [expression (, expression)*] ")" |
                IDENT "[" expression "]" |
@@ -279,6 +240,9 @@ ForNode
   |-- body: ASTNode[]
 
 BreakNode
+  |-- (no data)
+
+ContinueNode
   |-- (no data)
 
 FunctionNode
@@ -390,21 +354,13 @@ start
 end
 ```
 
-Output C:
+Output C, after the runtime library that defines `zmm_print_number` and the other `zmm_` functions:
 ```c
-#include <stdio.h>
-#include <stdbool.h>
-
-double x;
-
-double add(double a, double b) {
-    return (a + b);
-}
+double var_x = 0.0;
 
 int main(void) {
-    x = (5 + 3);
-    printf("%.2f
-", x);
+    var_x = (5.0 + 3.0);
+    zmm_print_number(var_x);
     return 0;
 }
 ```
@@ -413,22 +369,19 @@ int main(void) {
 
 | Z-- | C Output |
 |-----|----------|
-| `let x = 5` | `double x = 5;` |
-| `x = x + 1` | `x = (x + 1);` |
-| `print(42)` | `printf("%.2f\n", 42);` |
-| `print("hi")` | `printf("hi\n");` |
-| `input(x)` | `if (scanf("%lf", &x) != 1) { x = 0; scanf("%*s"); }` |
-| `if (x > 5) { ... }` | `if ((x > 5)) { ... }` |
-| `while (x > 0) { ... }` | `while ((x > 0)) { ... }` |
-| `for (i = 1, ...) { ... }` | `for (i = 1; ...; ...) { ... }` |
-| `return x` | `return x;` |
-| `[1, 2, 3]` (array) | `{ 1, 2, 3 }` (C array literal) |
-| `x[0]` | `x[0]` |
-| `x[0] = 5` | `x[0] = (5);` |
-| `nums[0] = 42` (global array) | `nums[0] = (42);` |
-| `++x` | `++x` |
-| `x--` | `x--` |
-| `a + b * c` | `(a + (b * c))` (with precedence) |
+| `let x = 5` | `double var_x = 0.0;` outside `main`, and `var_x = 5.0;` in it |
+| `x = x + 1` | `var_x = (var_x + 1.0);` |
+| `print(42)` | `zmm_print_number(42.0);` |
+| `print("hi")` | `zmm_print_string("hi");` |
+| `input(x)` on line 5 | `var_x = zmm_read_number(5, "x");` |
+| `if x > 5 { ... }` | `if ((double)(var_x > 5.0)) { ... }` |
+| `while x > 0 { ... }` | `while ((double)(var_x > 0.0)) { ... }` |
+| `for let i = 1, i < 3, i++ { ... }` | `var_i = 1.0;` then `for (; (double)(var_i < 3.0); (var_i++)) { ... }` |
+| `let a = [1, 2]` | `double values[] = { 1.0, 2.0 };` copied into `var_a` |
+| `a[0] = 5` on line 3 | `var_a[zmm_index(0.0, 2, 3, "a")] = 5.0;` (the index is checked) |
+| `++x` | `(void)(++var_x);` |
+| `x--` | `(void)(var_x--);` |
+| `x + 1 * 2` | `(var_x + (1.0 * 2.0))` (with precedence) |
 
 #### Code Generator 2: LLVM IR Generator
 
@@ -513,6 +466,31 @@ while.end.2:
 - `clean(name)` → sanitizes names for LLVM
 - `doubleLiteral(value)` → converts to "5.000000" format
 
+#### Code Generator 3: WebAssembly Generator
+
+**Component:** `Compiler/src/wasm.js`
+
+**Purpose:** Translate AST to a WebAssembly module, which `runWasm` in `Compiler/src/wasm-runtime.js` runs in the browser.
+
+WebAssembly is a stack machine: an instruction takes its operands from a stack and puts its result back. `let x = 5 + 3` becomes:
+```wat
+f64.const 5
+f64.const 3
+f64.add
+global.set $x
+```
+
+Loops and conditions are nested blocks instead of labels, and `break` and `continue` jump out of a block.
+
+**Key helpers in the WebAssembly generator:**
+
+- `emit(...parts)` → adds instructions as bytes
+- `open(op)`, `close()` and `jump(block)` → start, end and leave a block
+- `condition(node)` → leaves 1 or 0 for `if`, loops, `&&` and `||`
+- `pushElement(node)` → checks an array index and leaves where the element is
+
+`emit` also notes which source the instructions come from. `compileToWat` in `Compiler/src/wasm-wat.js` uses that to print the finished module as text for the WebAssembly tab.
+
 ---
 
 ## Detailed Server Flow
@@ -527,12 +505,12 @@ while.end.2:
    ```
    POST /api/zlang/compile
    Content-Type: application/json
-   Body: {"code": "start\n  let x = 5\n  print(x)\nend"}
+   Body: {"code": "start\n  let x = 5\n  print(x)\nend", "stdin": ""}
    ```
 
 2. **Read JSON Body**
    - `httpx.ReadJSONBody(r)` parses the request body
-   - Extracts the `code` field
+   - Extracts `code` and the optional `stdin`
 
 3. **Validate Request**
    - `schema.ValidateZLangPayload(body)` checks:
@@ -542,7 +520,7 @@ while.end.2:
    - Returns error response if invalid
 
 4. **Execute Compiler**
-   - `c.Service.Run(code)` runs the compiler
+   - `c.Service.Run(ctx, code, stdin)` compiles the program and runs it
    
 5. **Service Layer** (`zlang.service.go`):
    - Creates temp directory: `/tmp/zlang-XXXXXX/`
@@ -562,8 +540,8 @@ while.end.2:
    ```json
    {
      "success": true,
-     "compilerOutput": "5.00\n",
-     "programOutput": ""
+     "programOutput": "5\n",
+     "time": 0.02
    }
    ```
 
@@ -574,7 +552,7 @@ When the user writes Python/C++/Java code:
 1. **HTTP Request**
    ```
    POST /api/judge0/compile
-   {"source_code": "print('hello')", "language_id": 71}
+   {"source_code": "print('hello')", "language_id": 109}
    ```
 
 2. **Proxy to Judge0**
@@ -631,60 +609,63 @@ ProgramNode [
 
 **After C Generator (C Code):**
 ```c
-#include <stdio.h>
-#include <stdbool.h>
+// ... runtime library ...
 
-double n;
-double result;
+double var_n = 0.0;
+double var_result = 0.0;
 
 int main(void) {
-    n = 5;
-    result = 1;
-    while ((n > 1)) {
-        result = (result * n);
-        n = (n - 1);
+    var_n = 5.0;
+    var_result = 1.0;
+    while ((double)(var_n > 1.0)) {
+        var_result = (var_result * var_n);
+        var_n = (var_n - 1.0);
     }
-    printf("%.2f\n", result);
+    zmm_print_number(var_result);
     return 0;
 }
 ```
 
 **After LLVM Generator (LLVM IR):**
 ```llvm
-declare i32 @printf(i8*, ...)
-declare i32 @scanf(i8*, ...)
+; ... runtime declarations and library ...
 
-@n = global double 0.000000
-@result = global double 0.000000
+@var.n = global double 0.000000
+@var.result = global double 0.000000
 
 define i32 @main() {
 entry:
-  store double 5.000000, double* @n
-  store double 1.000000, double* @result
-  br label %while.cond.0
+  store double 5.000000, double* @var.n
+  store double 1.000000, double* @var.result
+  br label %while_cond.0
 
-while.cond.0:
-  %cond.1 = fcmp ogt double %n, 1.000000
-  br i1 %cond.1, label %while.body.2, label %while.end.3
+while_cond.0:
+  %n.3 = load double, double* @var.n
+  %cmptmp.4 = fcmp ogt double %n.3, 1.000000
+  %booltmp.5 = uitofp i1 %cmptmp.4 to double
+  %boolcond.6 = fcmp une double %booltmp.5, 0.000000
+  br i1 %boolcond.6, label %while_body.1, label %while_cont.2
 
-while.body.2:
-  %multmp.4 = fmul double %result, %n
-  store double %multmp.4, double* @result
-  %subtmp.5 = fsub double %n, 1.000000
-  store double %subtmp.5, double* @n
-  br label %while.cond.0
+while_body.1:
+  %result.7 = load double, double* @var.result
+  %n.8 = load double, double* @var.n
+  %multmp.9 = fmul double %result.7, %n.8
+  store double %multmp.9, double* @var.result
+  %n.10 = load double, double* @var.n
+  %subtmp.11 = fsub double %n.10, 1.000000
+  store double %subtmp.11, double* @var.n
+  br label %while_cond.0
 
-while.end.3:
-  call i32 (i8*, ...) @printf(i8* getelementptr ... @.str)
+while_cont.2:
+  %result.12 = load double, double* @var.result
+  call void @zmm.print_number(double %result.12)
   ret i32 0
 }
-
-@.str = private unnamed_addr constant [4 x i8] c"%.2f\00"
 ```
 
 **Final Output (after lli execution):**
 ```
-120.00
+120
 ```
 
 ---
@@ -720,5 +701,7 @@ Here are key terms explained in simple language:
 **Token:** A categorized piece of source code (e.g., a keyword, number, or operator).
 
 **Virtual Machine (VM):** A software implementation of a computer system. LLVM's "virtual machine" is really just a way to represent code that any real machine can execute.
+
+**WebAssembly:** A binary format for programs that browsers run at close to the speed of machine code.
 
 **Web IDE:** A code editor that runs in the browser, like a simplified version of VS Code in your web browser.

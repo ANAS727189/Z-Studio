@@ -9,6 +9,7 @@
 - [Program Structure](#program-structure)
 - [Comments](#comments)
 - [Variable Declaration & Data Types](#variable-declaration--data-types)
+- [Numbers](#numbers)
 - [Numeric Literals](#numeric-literals)
 - [Operators](#operators)
   - [Arithmetic](#arithmetic)
@@ -59,16 +60,16 @@ end
 
 ## Variable Declaration & Data Types
 
-Use `let` to declare variables. Type is inferred based on the assigned value.
+Use `let` to declare variables. Type is inferred based on the assigned value, and a variable keeps its type.
 
 ```z--
 let number = 12       // integer
-let name = Alice      // string
+let name = "Alice"    // string
 let score = 95.5      // float
 let isActive = true   // boolean
 ```
 
-Variables may also be declared **without** an initial value; they will be `null` until assigned:
+Variables may also be declared **without** an initial value; numbers start at `0` and strings start empty:
 
 ```z--
 let n
@@ -76,6 +77,11 @@ input(n)
 ```
 
 ---
+
+## Numbers
+
+Every number is a 64-bit float, so `7 / 2` is `3.5`. Whole numbers print without decimals, and
+others print with up to 10 significant digits. `true` and `false` are `1` and `0`.
 
 ## Numeric Literals
 
@@ -116,6 +122,16 @@ let octal   = 0o52     // octal
 | `++x`    | Pre-increment            |
 | `x--`    | Post-decrement           |
 | `-x`     | Unary minus (negation)   |
+| `!x`     | Logical NOT              |
+
+### Compound Assignment
+
+`+=`, `-=`, `*=`, `/=` and `%=` update a variable or array element in place:
+
+```z--
+total += 5
+values[1] *= 2
+```
 
 ### Comparison
 
@@ -132,8 +148,8 @@ let octal   = 0o52     // octal
 
 | Operator | Description              |
 |----------|--------------------------|
-| `&&`     | Logical AND              |
-| `\|\|`   | Logical OR               |
+| `&&`     | Logical AND (skips the right side if the left is false) |
+| `\|\|`   | Logical OR (skips the right side if the left is true) |
 | `&`      | Bitwise AND              |
 | `\|`     | Bitwise OR               |
 | `^`      | Bitwise XOR              |
@@ -322,12 +338,12 @@ end
 
 ```z--
 let number = 12       // integer
-let name = Alice      // string
+let name = "Alice"    // string
 let score = 95.5      // float
 let isActive = true   // boolean
 ```
 
-Variables may also be declared without an initial value; they will be `null` until assigned:
+Variables may also be declared without an initial value; numbers start at `0` and strings start empty:
 
 ```z--
 let n
@@ -433,6 +449,19 @@ start
 end
 ```
 
+### continue Keyword
+
+Skips to the next turn of the loop.
+
+```z--
+for i = 0, i < 5, i++ {
+  if i == 2 {
+    continue
+  }
+  print(i)
+}
+```
+
 ---
 
 ## Functions
@@ -457,8 +486,13 @@ fun solve {
   return a + b
 }
 
-solve(5, 3);
+print(solve(5, 3))
 ```
+
+A function without parameters can leave out the `arg` line. Functions are defined at the top level.
+
+**Scope:** parameters, `let` variables and `for` counters are local to the function. Assigning to
+any other name changes the global with that name, if there is one.
 
 ---
 
@@ -474,7 +508,7 @@ fun fib {
   }
   return fib(n - 1) + fib(n - 2)
 }
-print(fib(6));
+print(fib(6))
 ```
 
 ---
@@ -502,7 +536,8 @@ values[1] = 5
 values[2] = values[1] + 4
 ```
 
-> **Note:** Indexing is 0-based and the backing C type is an integer array.
+> **Note:** Indexing is 0-based. An array holds only numbers or only strings, and its size is fixed.
+> Using an index that is out of range stops the program with an error.
 
 ---
 
@@ -519,6 +554,15 @@ Strings may be concatenated with the `+` operator:
 ```z--
 let greeting = "Hello, " + "Z--"
 print(greeting)   // prints: Hello, Z--
+```
+
+`+` also joins strings with numbers, and strings can be compared:
+
+```z--
+let label = "n = " + 5
+if label == "n = 5" {
+  print(label)
+}
 ```
 
 A string stored in a variable can be printed directly:
@@ -540,10 +584,11 @@ print(message)
 
 ### Unary
 
-```z++
+```z--
 ++  Increment
 --  Decrement
 -   Unary minus
+!   Logical NOT
 ```
 
 ### Comparison
@@ -563,7 +608,7 @@ print(message)
 ## Notes
 
 - Strings are enclosed in double quotes `" "`.
-- `input(var)` is used for user input.
+- `input(var)` reads a number, or a line of text if `var` holds a string.
 - Semicolons are not required.
 - Blocks are enclosed in `{ }`.
 - The program begins with `start` and ends with `end`.

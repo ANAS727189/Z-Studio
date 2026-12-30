@@ -1,5 +1,16 @@
 import {Token, TokenType} from "./token.js";
 
+const UNCLOSED_STRING = 'This string is never closed. Add " at the end';
+
+// Characters people type out of habit from other languages.
+const CHARACTER_HINTS = {
+    "'": 'Strings use double quotes',
+    '`': 'Strings use double quotes',
+    '\u201c': 'Strings use straight quotes, like "this"',
+    '\u201d': 'Strings use straight quotes, like "this"',
+    '#': 'Comments start with //',
+};
+
 class Lexer {
 
     constructor(source){
@@ -9,19 +20,23 @@ class Lexer {
         this.line = 1;
         this.column = 0;
         this.errors = [];
+        this.diagnostics = []; // the same errors as { line, column, message }
+        this.errorLines = new Set();
         this.nextChar();
     }
 
     nextChar(){
+        // A newline belongs to the line it ends, so count it only once we move past it.
+        if (this.currPos >= 0 && this.source[this.currPos] === '\n') {
+            this.line++;
+            this.column = 0;
+        }
         this.currPos += 1;
         if(this.currPos >= (this.source).length) {
             this.currChar = '\0';
         }else {
             this.currChar = this.source[this.currPos];
-            if(this.currChar == '\n') {
-                this.line++;
-                this.column = 0;
-            }else this.column++;
+            this.column++;
         }
     }
 
@@ -32,20 +47,17 @@ class Lexer {
         return this.source[this.currPos + 1];
     }
 
-    abort() {
-        console.error(`Unexpected character: ${this.currChar}`);
-        this.currChar = '\0';
-    }
-
     skipWhitespace() {
         while (this.currChar === ' ' || this.currChar === '\r' || this.currChar === '\t') {
             this.nextChar();
         }
     }
 
-    reportError(message, line, column, suggestion) {
-        const error = `Lexing error at line ${line}, column ${column}: ${message}${suggestion ? ` [Suggestion: ${suggestion}]` : ''}`;
-        this.errors.push(error);
+    reportError(message, line, column) {
+        if (this.errorLines.has(line)) return; // later errors on a line are usually fallout from the first
+        this.errorLines.add(line);
+        this.errors.push(`Lexing error at line ${line}, column ${column}: ${message}`);
+        this.diagnostics.push({ line, column, message });
     }
 
 
@@ -69,7 +81,8 @@ class Lexer {
             }
 
             if (!foundClosing) {
-                this.reportError('Unterminated comment', this.line, this.column, 'Close with */');
+                this.reportError('This comment is never closed. Add */ at the end', this.line, this.column);
+                while (this.currChar !== '\0') this.nextChar();
                 return false;
             }
 
@@ -96,12 +109,21 @@ class Lexer {
     }
 
     getToken() {
+        const token = this.readToken();
+        // The lexer now sits just past the token. At the end of the file there is no next
+        // character, so the column still points at the last one.
+        token.endLine = this.line;
+        token.endColumn = this.currPos >= this.source.length ? this.column + 1 : this.column;
+        return token;
+    }
+
+    readToken() {
         this.skipAllWhiteSpacesandComments();
 
         const start_line = this.line;
         const start_column = this.column;
         let token;
-         if (this.currChar === '\n') {
+         if (this.currChar === '\n' || this.currChar === ';') {
             token = new Token(this.currChar, TokenType.NEWLINE, start_line, start_column);
             this.nextChar();
             return token;
@@ -115,6 +137,9 @@ class Lexer {
         if (this.peek() === '+') {
             this.nextChar();
             token = new Token('++', TokenType.PLUSPLUS, start_line, start_column);
+        } else if (this.peek() === '=') {
+            this.nextChar();
+            token = new Token('+=', TokenType.PLUSEQ, start_line, start_column);
         } else {
             token = new Token(this.currChar, TokenType.PLUS, start_line, start_column);
         }
@@ -122,18 +147,27 @@ class Lexer {
         if (this.peek() === '-') {
             this.nextChar();
             token = new Token('--', TokenType.MINUSMINUS, start_line, start_column);
+        } else if (this.peek() === '=') {
+            this.nextChar();
+            token = new Token('-=', TokenType.MINUSEQ, start_line, start_column);
         } else {
             token = new Token(this.currChar, TokenType.MINUS, start_line, start_column);
         }
         } else if (this.currChar === '*') {
-            token = new Token(this.currChar, TokenType.ASTERISK, start_line, start_column);
+            if (this.peek() === '=') {
+                this.nextChar();
+                token = new Token('*=', TokenType.ASTERISKEQ, start_line, start_column);
+            } else {
+                token = new Token(this.currChar, TokenType.ASTERISK, start_line, start_column);
+            }
         } 
         else if (this.currChar === '/') {
-            if (this.peek() === '/' || this.peek() === '*') {
-                const skipped = this.skipComments();
-                if (skipped) return this.getToken();
+            if (this.peek() === '=') {
+                this.nextChar();
+                token = new Token('/=', TokenType.SLASHEQ, start_line, start_column);
+            } else {
+                token = new Token(this.currChar, TokenType.SLASH, start_line, start_column);
             }
-            token = new Token(this.currChar, TokenType.SLASH, start_line, start_column);
         } else if (this.currChar === '=') {
         if (this.peek() === '=') {
             this.nextChar();
@@ -146,10 +180,7 @@ class Lexer {
             this.nextChar();
             token = new Token('!=', TokenType.NOTEQ, start_line, start_column);
         } else {
-            this.reportError(`Expected !=, got !${this.peek()}`, start_line, start_column, "Did you mean '!='?");
-            token = new Token('Invalid operator', TokenType.ERROR, start_line, start_column);
-            this.nextChar();
-            return token;
+            token = new Token('!', TokenType.NOT, start_line, start_column);
         }
         } else if (this.currChar === '<') {
         if (this.peek() === '=') {
@@ -176,7 +207,12 @@ class Lexer {
             }
         }
         else if (this.currChar === '%') {
-            token = new Token('%', TokenType.MOD, start_line, start_column);
+            if (this.peek() === '=') {
+                this.nextChar();
+                token = new Token('%=', TokenType.MODEQ, start_line, start_column);
+            } else {
+                token = new Token('%', TokenType.MOD, start_line, start_column);
+            }
         }
         else if (this.currChar === '^') {
             token = new Token('^', TokenType.BITXOR, start_line, start_column);
@@ -212,13 +248,16 @@ class Lexer {
             const startPos = this.currPos;
             while (this.currChar !== '"') {
                 if (this.currChar === '\r' || this.currChar === '\n' || this.currChar === '\t') {
-                this.reportError('Illegal character in string', this.line, this.column, 'Strings cannot contain newlines or tabs');
+                this.reportError(
+                    this.currChar === '\t' ? "Strings can't contain tabs. Use spaces" : UNCLOSED_STRING,
+                    start_line, start_column
+                );
                 token = new Token('Illegal string', TokenType.ERROR, this.line, this.column);
                 this.nextChar();
                 return token;
                 }
                 if (this.currChar === '\0') {
-                this.reportError('Unterminated string', start_line, start_column, 'Close with "');
+                this.reportError(UNCLOSED_STRING, start_line, start_column);
                 token = new Token('Unterminated string', TokenType.ERROR, start_line, start_column);
                 return token;
                 }
@@ -239,7 +278,8 @@ class Lexer {
         else if (baseChar === 'o') validDigits = /[0-7]/;
 
         if (!validDigits.test(this.currChar)) {
-            this.reportError(`Invalid ${baseChar}-based number`, this.line, this.column, 'Check number format');
+            const wanted = { x: 'a hex digit', b: '0 or 1', o: 'a digit from 0 to 7' }[baseChar];
+            this.reportError(`Expected ${wanted} after 0${baseChar}`, start_line, start_column);
             token = new Token('Invalid number', TokenType.ERROR, start_line, start_column);
             return token;
         }
@@ -258,7 +298,7 @@ class Lexer {
         if (this.peek() === '.') {
             this.nextChar();
             if (!/\d/.test(this.peek())) {
-                this.reportError('Illegal number format', this.line, this.column, 'Decimals need digits after .');
+                this.reportError('Expected a digit after the decimal point', start_line, start_column);
                 token = new Token('Invalid number', TokenType.ERROR, this.line, this.column);
                 this.nextChar();
                 return token;
@@ -270,9 +310,9 @@ class Lexer {
         this.nextChar();
         return token;
     }
-        else if (/[a-zA-Z]/.test(this.currChar)) {
+        else if (/[a-zA-Z_]/.test(this.currChar)) {
             const startPos = this.currPos;
-            while (/[a-zA-Z0-9]/.test(this.peek())) this.nextChar();
+            while (/[a-zA-Z0-9_]/.test(this.peek())) this.nextChar();
             this.nextChar(); 
 
             const tokText = this.source.slice(startPos, this.currPos);
@@ -287,7 +327,9 @@ class Lexer {
             return token;
         } 
         else {
-            this.reportError(`Unknown token: ${this.currChar}`, start_line, start_column, 'Check syntax');
+            const char = String.fromCodePoint(this.source.codePointAt(this.currPos));
+            const hint = CHARACTER_HINTS[char] ? `. ${CHARACTER_HINTS[char]}` : '';
+            this.reportError(`Unexpected character ${char}${hint}`, start_line, start_column);
             token = new Token('Unknown token', TokenType.ERROR, start_line, start_column);
             this.nextChar();
             return token;

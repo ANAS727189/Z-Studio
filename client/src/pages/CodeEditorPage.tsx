@@ -1,307 +1,162 @@
+import { useCallback, useEffect, useState } from 'react';
+import type { Diagnostic } from '@compiler/compile.js';
 import { InputBox, OutputBox, CodeEditorBox, RunBar, Navbar } from '../components/page';
-import { useState, useCallback, useMemo } from 'react';
-import axiosInstance from '../utils/axiosInstance';
+import ExamplesButton from '../components/Layout/ExamplesButton';
+import NoticeBar from '../components/Layout/NoticeBar';
+import ShareButton from '../components/Layout/ShareButton';
+import SidePanel, { type Panel } from '../components/Layout/SidePanel';
+import { useCompilation } from '../hooks/useCompilation';
+import { useCompilerStages } from '../hooks/useCompilerStages';
+import type { CodeEditor } from '../hooks/useEditorLink';
+import { useOpenCode } from '../hooks/useOpenCode';
+import type { CodeLocation } from '../hooks/useProblems';
+import { useRun } from '../hooks/useRun';
+import { LANGUAGES, type LanguageKey } from '../lib/languages';
+import {
+  addFile, closeFile, loadEditor, renameFile, storeEditor, switchLanguage,
+  type EditorSettings, type WorkspaceFile,
+} from '../utils/workspace';
 
-type LanguageKey = 'cpp' | 'c' | 'zmm' | 'java' | 'python' | 'javascript' | 'rust' | 'go';
-
-const defaultCodeMap: Record<LanguageKey, string> = {
-  'cpp': '#include <iostream>\nusing namespace std;\n\nint main() {\n    cout << "Hello, World!" << endl;\n    return 0;\n}',
-  'c': '#include <stdio.h>\n\nint main() {\n    printf("Hello, World!\\n");\n    return 0;\n}',
-  'zmm': 'start\n print("Hello World!")\nend\n',
-  'java': 'public class Main {\n    public static void main(String[] args) {\n        System.out.println("Hello, World!");\n    }\n}',
-  'python': 'print("Hello, World!")',
-  'javascript': 'console.log("Hello, World!");',
-  'rust': 'fn main() {\n    println!("Hello, World!");\n}',
-  'go': 'package main\n\nimport "fmt"\n\nfunc main() {\n    fmt.Println("Hello, World!")\n}',
-};
-
-const fileExtensionMap: Record<LanguageKey, string> = {
-  'cpp': 'cpp',
-  'c': 'c',
-  'zmm': 'zmm',
-  'java': 'java',
-  'python': 'py',
-  'javascript': 'js',
-  'rust': 'rs',
-  'go': 'go',
-};
-
+const NO_DIAGNOSTICS: Diagnostic[] = [];
 
 const CodeEditorPage = () => {
-  const [selectedLanguage, setSelectedLanguage] = useState<LanguageKey>('zmm');
-  const [files, setFiles] = useState<{ [fileName: string]: { code: string; language: LanguageKey; isSaved: boolean } }>({
-    'main.zmm': { code: defaultCodeMap['zmm'], language: 'zmm', isSaved: true },
+  const [initial] = useState(loadEditor);
+  const [workspace, setWorkspace] = useState(initial.workspace);
+  const [input, setInput] = useState(initial.input);
+  const [settings, setSettings] = useState(initial.settings);
+  const { result, isRunning, run, stop, sendInput, clear } = useRun({ canType: true });
+  const [ranFile, setRanFile] = useState('');
+  const [cursorTarget, setCursorTarget] = useState<CodeLocation | null>(null);
+  const [panel, setPanel] = useState<Panel>('run');
+  const [editor, setEditor] = useState<CodeEditor | null>(null);
+
+  const { files, activeFile } = workspace;
+  const { language, code } = files[activeFile];
+  const compilation = useCompilation(language, code, activeFile);
+  const stages = useCompilerStages(compilation, code, activeFile);
+  const { notice, setNotice, openExample } = useOpenCode({
+    setWorkspace, input, setInput, onOpen: clear,
   });
-  const [activeFile, setActiveFile] = useState('main.zmm');
-  const [input, setInput] = useState('');
-  const [output, setOutput] = useState('');
-  const [isCompiling, setIsCompiling] = useState(false);
-  const [error, setError] = useState<string | { message: string; logs: string; suggestions: string }>('');
-  const [compileTime, setCompileTime] = useState(0);
-  const [memoryUsage, setMemoryUsage] = useState(0);
-  const [theme, setTheme] = useState('dracula');
-  const [fontSize, setFontSize] = useState(14);
-  const [showMinimap, setShowMinimap] = useState(false);
-  const [wordWrap, setWordWrap] = useState(true);
-  const [lineNumbers, setLineNumbers] = useState(true);
-  const [isAutoSave, setIsAutoSave] = useState(true);
 
-  const languageIdMap: Record<string, number> = {
-    c: 104,
-    cpp: 105,
-    java: 91,
-    javascript: 102,
-    python: 109,
-    go: 107,
-    rust: 108,
-  };
+  useEffect(() => {
+    storeEditor({ workspace, input, settings });
+  }, [workspace, input, settings]);
 
-  const handleCompile = useCallback(async () => {
-    const file = files[activeFile];
-    if (!file) {
-      setError('No active file selected');
-      return;
-    }
-    const language = file.language;
-    setIsCompiling(true);
-    setError('');
-    setOutput('');
-    try {
-      await new Promise(resolve => setTimeout(resolve, 2000));
-      if (language === 'zmm') {
-        const res = await axiosInstance.post('/zlang/compile', { code: file.code });
-        const { programOutput } = res.data;
-        setOutput(programOutput);
-        setCompileTime(0);
-        setMemoryUsage(0);
-      } else {
-        const language_id = languageIdMap[language];
-        if (!language_id) {
-          throw new Error(`No Judge0 mapping for language "${language}"`);
-        }
-        const res = await axiosInstance.post('/judge0/compile', {
-          language_id,
-          source_code: file.code,
-          stdin: input,
-        });
-        const { output: judge0Output, success } = res.data;
-        if (!success) {
-          throw new Error(judge0Output.stderr || 'Unknown compile/runtime error');
-        }
-        setOutput(judge0Output.stdout);
-        setCompileTime(judge0Output.time);
-        setMemoryUsage(judge0Output.memory);
-      }
-    } catch (err) {
-      let errorResponse: { error: string; logs: string; suggestions: string };
-      if (typeof err === 'object' && err !== null && 'response' in err && typeof (err as any).response?.data === 'object') {
-        errorResponse = (err as any).response.data;
-      } else if (err instanceof Error) {
-        errorResponse = { error: err.message, logs: '', suggestions: '' };
-      } else {
-        errorResponse = { error: String(err), logs: '', suggestions: '' };
-      }
-    if (language === 'zmm') {
-      setError({
-        message: errorResponse.error || 'Compilation failed',
-        logs: errorResponse.logs || '',
-        suggestions: errorResponse.suggestions || '',
-      });
-    } else {
-      const msg = err instanceof Error ? err.message : String(err);
-      setError('Compilation failed: ' + msg);
-    }
-    } finally {
-      setIsCompiling(false);
-    }
-  }, [activeFile, files, input]);
-
-  const handleChangeActiveFileLanguage = useCallback((newLanguage: LanguageKey) => {
-    setFiles(prevFiles => {
-      const newExtension = fileExtensionMap[newLanguage];
-      const oldExtension = activeFile.split('.').pop();
-      let newFileName = activeFile;
-      if (oldExtension !== newExtension) {
-        newFileName = activeFile.replace(/\.[^.]+$/, `.${newExtension}`);
-        if (prevFiles[newFileName]) {
-          newFileName = activeFile;
-        } else {
-          delete prevFiles[activeFile];
-        }
-      }
-      const updatedFiles = {
-        ...prevFiles,
-        [newFileName]: {
-          code: defaultCodeMap[newLanguage],
-          language: newLanguage,
-          isSaved: true, // New files are considered saved
-        },
-      };
-      setActiveFile(newFileName);
-      return updatedFiles;
-    });
-    setSelectedLanguage(newLanguage);
-    setOutput('');
-    setError('');
-  }, [activeFile]);
-
-  const handleAddFile = useCallback(() => {
-    const extension = fileExtensionMap[selectedLanguage];
-    let count = 1;
-    let newFileName = `main-${count}.${extension}`;
-    while (files[newFileName]) {
-      count++;
-      newFileName = `main-${count}.${extension}`;
-    }
-    setFiles(prevFiles => ({
-      ...prevFiles,
-      [newFileName]: { code: defaultCodeMap[selectedLanguage], language: selectedLanguage, isSaved: true },
-    }));
-    setActiveFile(newFileName);
-  }, [selectedLanguage, files]);
-
-  const handleCloseFile = useCallback((fileName: string) => {
-    const remainingFiles = Object.keys(files).filter(f => f !== fileName);
-    setFiles(prevFiles => {
-      const updatedFiles = { ...prevFiles };
-      delete updatedFiles[fileName];
-      return updatedFiles;
-    });
-    if (activeFile === fileName) {
-      if (remainingFiles.length > 0) {
-        setActiveFile(remainingFiles[0]);
-      } else {
-        handleAddFile();
-      }
-    }
-  }, [activeFile, files, handleAddFile]);
-
-  const handleRenameFile = useCallback((oldName: string, newName: string) => {
-    if (oldName === newName || !newName.trim()) return;
-    setFiles(prevFiles => {
-      if (prevFiles[newName]) return prevFiles; // Skip if name exists
-      const updatedFiles = { ...prevFiles };
-      updatedFiles[newName] = prevFiles[oldName];
-      delete updatedFiles[oldName];
-      return updatedFiles;
-    });
-    if (activeFile === oldName) {
-      setActiveFile(newName);
-    }
-  }, [activeFile]);
-
-  const handleCopy = useCallback(() => {
-    navigator.clipboard.writeText(files[activeFile]?.code || '');
-  }, [files, activeFile]);
-
-  const handleReset = useCallback(() => {
-    setFiles(prevFiles => ({
-      ...prevFiles,
-      [activeFile]: {
-        ...prevFiles[activeFile],
-        code: defaultCodeMap[prevFiles[activeFile].language],
-        isSaved: true,
-      },
-    }));
-  }, [activeFile]);
-
-  const handleSave = useCallback(() => {
-    setFiles(prevFiles => ({
-      ...prevFiles,
-      [activeFile]: {
-        ...prevFiles[activeFile],
-        isSaved: true,
-      },
-    }));
-  }, [activeFile]);
-
-  const toggleAutoSave = useCallback(() => {
-    setIsAutoSave(prev => {
-      if (!prev) {
-        // Turning auto-save ON, mark all files as saved
-        setFiles(prevFiles => {
-          const updatedFiles = { ...prevFiles };
-          Object.keys(updatedFiles).forEach(file => {
-            updatedFiles[file].isSaved = true;
-          });
-          return updatedFiles;
-        });
-      }
-      return !prev;
+  const updateActive = useCallback((change: (file: WorkspaceFile) => Partial<WorkspaceFile>) => {
+    setWorkspace(w => {
+      const file = w.files[w.activeFile];
+      return { ...w, files: { ...w.files, [w.activeFile]: { ...file, ...change(file) } } };
     });
   }, []);
 
-  const editorLayout = useMemo(() => (
-    <div className="flex-1 p-3 sm:p-6 grid grid-cols-1 lg:grid-cols-3 gap-3 sm:gap-6 min-h-0">
-      <div className="col-span-1 lg:col-span-2 flex flex-col min-h-0">
-        <CodeEditorBox
-          activeLanguage={files[activeFile]?.language || 'zmm'}
-          files={files}
-          activeFile={activeFile}
-          setActiveFile={setActiveFile}
-          onChange={(value) => setFiles(prev => ({
-            ...prev,
-            [activeFile]: {
-              ...prev[activeFile],
-              code: value ?? '',
-              isSaved: isAutoSave ? true : false, // Mark as unsaved if auto-save is OFF
-            },
-          }))}
-          theme={theme}
-          fontSize={fontSize}
-          showMinimap={showMinimap}
-          wordWrap={wordWrap}
-          lineNumbers={lineNumbers}
-          onAddFile={handleAddFile}
-          onSave={handleSave}
-          isAutoSave={isAutoSave}
-          onCloseFile={handleCloseFile}
-          onRenameFile={handleRenameFile}
-        />
-      </div>
-      <div className="col-span-1 flex flex-col lg:grid lg:grid-rows-2 gap-3 sm:gap-6 min-h-0">
-        <div className="flex-1 min-h-0 h-64 sm:h-auto">
-          <InputBox input={input} onChange={setInput} />
-        </div>
-        <div className="flex-1 min-h-0 h-64 sm:h-auto">
-          <OutputBox
-            output={output}
-            isLoading={isCompiling}
-            compileTime={compileTime}
-            memoryUsage={memoryUsage}
-            error={error}
-          />
-        </div>
-      </div>
-    </div>
-  ), [files, activeFile, input, output, isCompiling, error, theme, fontSize, showMinimap, wordWrap, lineNumbers, handleAddFile, isAutoSave, handleSave, handleCloseFile, handleRenameFile]);
+  const changeSettings = (change: Partial<EditorSettings>) => setSettings(s => ({ ...s, ...change }));
+
+  const handleRun = () => {
+    setPanel('run');
+    setRanFile(activeFile);
+    run(language, code, input);
+  };
+
+  const handleCloseFile = (name: string) => {
+    if (name === ranFile) {
+      stop?.();
+      setRanFile(''); // a new file can get the same name
+    }
+    setWorkspace(w => closeFile(w, name));
+  };
+
+  const handleRenameFile = (from: string, to: string) => {
+    if (from === ranFile && renameFile(workspace, from, to) !== workspace) setRanFile(to.trim());
+    setWorkspace(w => renameFile(w, from, to)); // the click that ended the rename may have changed it already
+  };
+
+  const goToError = (location: CodeLocation) => {
+    setWorkspace(w => ({ ...w, activeFile: ranFile }));
+    setCursorTarget({ ...location });
+  };
+
+  const handleChange = (value = '') =>
+    updateActive(() => (settings.isAutoSave ? { code: value, savedCode: value } : { code: value }));
+
+  const handleSave = useCallback(() => updateActive(file => ({ savedCode: file.code })), [updateActive]);
+
+  const handleReset = () => {
+    const template = LANGUAGES[language].template;
+    updateActive(() => ({ code: template, savedCode: template }));
+  };
+
+  const toggleAutoSave = () => {
+    if (!settings.isAutoSave) {
+      setWorkspace(w => ({
+        ...w,
+        files: Object.fromEntries(Object.entries(w.files).map(([name, f]) => [name, { ...f, savedCode: f.code }])),
+      }));
+    }
+    changeSettings({ isAutoSave: !settings.isAutoSave });
+  };
+
+  const handleLanguageChange = (next: LanguageKey) => {
+    setWorkspace(w => switchLanguage(w, next));
+    clear();
+  };
 
   return (
-    <div className="h-screen flex flex-col bg-[#060111] overflow-hidden">
-      <Navbar
-        handleCopy={handleCopy}
-        handleReset={handleReset}
-        theme={theme}
-        setTheme={setTheme}
-        fontSize={fontSize}
-        setFontSize={setFontSize}
-        showMinimap={showMinimap}
-        setShowMinimap={setShowMinimap}
-        wordWrap={wordWrap}
-        setWordWrap={setWordWrap}
-        lineNumbers={lineNumbers}
-        setLineNumbers={setLineNumbers}
-      />
-      <RunBar
-        activeLanguage={files[activeFile]?.language || 'zmm'}
-        selectedLanguage={selectedLanguage}
-        onLanguageChange={(value) => handleChangeActiveFileLanguage(value as LanguageKey)}
-        onCompile={handleCompile}
-        isCompiling={isCompiling}
-        isAutoSave={isAutoSave}
-        onToggleAutoSave={toggleAutoSave}
-      />
-      {editorLayout}
+    <div className="min-h-screen lg:h-screen flex flex-col bg-navy lg:overflow-hidden">
+      {/* One bar on wide screens. On small ones only the navbar stays on top. */}
+      <div className="contents lg:flex">
+        <Navbar
+          settings={settings}
+          onSettingsChange={changeSettings}
+          onCopy={() => navigator.clipboard.writeText(code)}
+          onReset={handleReset}
+          actions={
+            <>
+              <ExamplesButton onOpen={openExample} />
+              <ShareButton language={language} code={code} input={input} onNotice={setNotice} />
+            </>
+          }
+        />
+        <RunBar
+          activeLanguage={language}
+          onLanguageChange={handleLanguageChange}
+          onRun={handleRun}
+          onStop={stop}
+          isRunning={isRunning}
+          isAutoSave={settings.isAutoSave}
+          onToggleAutoSave={toggleAutoSave}
+        />
+      </div>
+      <div className="flex-1 p-3 sm:px-4 sm:pb-4 lg:pt-1 grid grid-cols-1 lg:grid-cols-3 gap-3 sm:gap-4 min-h-0">
+        <div className="col-span-1 lg:col-span-2 flex flex-col min-h-0 h-[50vh] lg:h-auto">
+          <CodeEditorBox
+            workspace={workspace}
+            settings={settings}
+            diagnostics={compilation?.diagnostics ?? NO_DIAGNOSTICS}
+            cursorTarget={cursorTarget}
+            onChange={handleChange}
+            onSave={handleSave}
+            onSelectFile={name => setWorkspace(w => ({ ...w, activeFile: name }))}
+            onAddFile={() => setWorkspace(w => addFile(w, language))}
+            onCloseFile={handleCloseFile}
+            onRenameFile={handleRenameFile}
+            onEditorMount={setEditor}
+          />
+        </div>
+        <SidePanel panel={panel} onPanelChange={setPanel} hasCompiler={language === 'zmm'} stages={stages} editor={editor}>
+          <div className="min-h-0 h-34 lg:h-auto">
+            <InputBox input={input} onChange={setInput} canTypeLater={language === 'zmm'} />
+          </div>
+          <div className="min-h-0 h-80 lg:row-span-2 lg:h-auto">
+            <OutputBox
+              result={result}
+              isLoading={isRunning}
+              onInput={sendInput}
+              onGoToError={files[ranFile]?.language === 'zmm' ? goToError : undefined}
+            />
+          </div>
+        </SidePanel>
+      </div>
+      <NoticeBar notice={notice} onDismiss={() => setNotice(null)} />
     </div>
   );
 };

@@ -1,6 +1,7 @@
 package controllers
 
 import (
+	"errors"
 	"net/http"
 
 	"zstudio/server/src/httpx"
@@ -34,7 +35,7 @@ func (c *Judge0Controller) CompileCode(w http.ResponseWriter, r *http.Request) {
 
 	output, err := c.Service.CompileWithJudge0(r.Context(), compilePayload)
 	if err != nil {
-		httpx.WriteError(w, httpx.AppError{Status: http.StatusInternalServerError, Message: err.Error()})
+		writeJudge0Error(w, err)
 		return
 	}
 
@@ -47,7 +48,7 @@ func (c *Judge0Controller) CompileCode(w http.ResponseWriter, r *http.Request) {
 func (c *Judge0Controller) CheckJudge0Status(w http.ResponseWriter, r *http.Request) {
 	data, err := c.Service.CheckSystemInfo(r.Context())
 	if err != nil {
-		httpx.WriteError(w, httpx.AppError{Status: http.StatusInternalServerError, Message: err.Error()})
+		writeJudge0Error(w, err)
 		return
 	}
 
@@ -55,4 +56,12 @@ func (c *Judge0Controller) CheckJudge0Status(w http.ResponseWriter, r *http.Requ
 		"success": true,
 		"data":    data,
 	})
+}
+
+func writeJudge0Error(w http.ResponseWriter, err error) {
+	status := http.StatusInternalServerError
+	if errors.Is(err, services.ErrJudge0NotConfigured) {
+		status = http.StatusNotImplemented
+	}
+	httpx.WriteError(w, httpx.AppError{Status: status, Message: err.Error()})
 }

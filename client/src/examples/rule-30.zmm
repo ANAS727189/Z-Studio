@@ -1,0 +1,29 @@
+start
+  // Rule 30, a cellular automaton. A new cell is: left XOR (middle OR right).
+  // Each row is one number whose binary digits are the cells, so a whole row
+  // is worked out with a single line of bitwise math.
+  let rows = 22
+  let row = 1
+
+  for r = 0, r < rows, r++ {
+    // Take digits off the right end and add them to the left of the line.
+    let line = ""
+    let cells = row
+    while cells > 0 {
+      if cells % 2 == 1 {
+        line = "#" + line
+      } else {
+        line = " " + line
+      }
+      cells = (cells - cells % 2) / 2
+    }
+
+    // Each row is one cell wider on both sides, so indent the early ones.
+    for i = r, i < rows - 1, i++ {
+      line = " " + line
+    }
+    print(line)
+
+    row = (row * 4) ^ ((row * 2) | row)
+  }
+end

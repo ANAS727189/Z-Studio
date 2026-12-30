@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 344" width="760" height="344" font-family="Recursive, system-ui, sans-serif" font-size="17" fill="#f5f7fb" text-anchor="middle">
+  <title>Server</title>
+  <defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" orient="auto"><path d="M1 1 9 5 1 9" fill="none" stroke="#7cc6f8" stroke-width="1.5"/></marker></defs>
+  <rect width="760" height="344" rx="12" fill="#171d30"/>
+  <rect x="24" y="60" width="190" height="64" rx="10" fill="#2a3350" stroke="#7cc6f8" stroke-width="1.5"/>
+  <text x="119" y="87">/api/zlang/</text>
+  <text x="119" y="109">compile</text>
+  <rect x="254" y="60" width="130" height="64" rx="10" fill="#2a3350" stroke="#7cc6f8" stroke-width="1.5"/>
+  <text x="319" y="98">Z-- controller</text>
+  <rect x="424" y="60" width="130" height="64" rx="10" fill="#2a3350" stroke="#7cc6f8" stroke-width="1.5"/>
+  <text x="489" y="98">Z-- compiler</text>
+  <rect x="636" y="60" width="100" height="64" rx="10" fill="#2a3350" stroke="#7cc6f8" stroke-width="1.5"/>
+  <text x="686" y="98">lli</text>
+  <rect x="24" y="230" width="190" height="64" rx="10" fill="#2a3350" stroke="#7cc6f8" stroke-width="1.5"/>
+  <text x="119" y="257">/api/judge0/</text>
+  <text x="119" y="279">compile</text>
+  <rect x="254" y="230" width="130" height="64" rx="10" fill="#2a3350" stroke="#7cc6f8" stroke-width="1.5"/>
+  <text x="319" y="257">Judge0</text>
+  <text x="319" y="279">controller</text>
+  <rect x="424" y="230" width="130" height="64" rx="10" fill="#2a3350" stroke="#7cc6f8" stroke-width="1.5"/>
+  <text x="489" y="268">Judge0 API</text>
+  <path d="M214 92H252" fill="none" stroke="#7cc6f8" stroke-width="1.5" marker-end="url(#arrow)"/>
+  <path d="M384 92H422" fill="none" stroke="#7cc6f8" stroke-width="1.5" marker-end="url(#arrow)"/>
+  <path d="M554 92H634" fill="none" stroke="#7cc6f8" stroke-width="1.5" marker-end="url(#arrow)"/>
+  <text x="594" y="80" font-size="15">LLVM IR</text>
+  <path d="M214 262H252" fill="none" stroke="#7cc6f8" stroke-width="1.5" marker-end="url(#arrow)"/>
+  <path d="M384 262H422" fill="none" stroke="#7cc6f8" stroke-width="1.5" marker-end="url(#arrow)"/>
+  <path d="M686 124V166" fill="none" stroke="#7cc6f8" stroke-width="1.5" marker-end="url(#arrow)"/>
+  <text x="662" y="186" font-size="15">output of the program</text>
+  <path d="M554 262H592" fill="none" stroke="#7cc6f8" stroke-width="1.5" marker-end="url(#arrow)"/>
+  <text x="622" y="267" font-size="15">output</text>
+  <text x="119" y="42" font-size="15">Z--</text>
+  <text x="119" y="212" font-size="15">other languages</text>
+  <text x="489" y="318" font-size="15">C, C++, Java, Python, JavaScript, Go, Rust</text>
+</svg>

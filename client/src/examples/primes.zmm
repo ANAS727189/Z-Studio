@@ -1,0 +1,24 @@
+start
+  // Sieve of Eratosthenes: cross out the multiples of each prime.
+  let limit = 40
+
+  // One slot for each number from 0 to 39. 1 means crossed out.
+  let crossed = [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]
+  let found = ""
+  let count = 0
+
+  for n = 2, n < limit, n++ {
+    if crossed[n] {
+      continue
+    }
+    found += " " + n
+    count++
+    // Smaller multiples were already crossed out by smaller primes.
+    for multiple = n * n, multiple < limit, multiple += n {
+      crossed[multiple] = 1
+    }
+  }
+
+  print("Primes below " + limit + ":" + found)
+  print("Count: " + count)
+end

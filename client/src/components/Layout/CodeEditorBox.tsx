@@ -1,467 +1,188 @@
-import React, { useState, useCallback, useMemo } from 'react';
-import Editor from "@monaco-editor/react";
-import type {OnMount} from "@monaco-editor/react";
-import { Card, CardContent, CardHeader } from "../ui/card";
-import { Badge } from "../ui/badge";
-import { Button } from "../ui/button";
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
+import Editor, { type BeforeMount, type OnMount } from '@monaco-editor/react';
 import type { editor as MonacoEditor } from 'monaco-editor';
-import { 
-  AlertCircle, 
-  Code2, 
-  Loader2, 
-  Maximize2, 
-  Minimize2,
-  FileText,
-  FolderOpen,
-  Zap,
-  Activity,
-  CheckCircle2,
-  X
-} from "lucide-react";
-import {
-  draculaTheme,
-  githubDarkTheme,
-  githubLightTheme,
-  solarizedDarkTheme,
-  solarizedLightTheme,
-  monokaiTheme,
-  nightOwlTheme
-} from '../../themes/page';
+import { AlertCircle, CheckCircle2, FolderOpen, Loader2, Maximize2, Minimize2, X } from 'lucide-react';
+import type { Diagnostic } from '@compiler/compile.js';
+import { useFileRename, type Rename } from '../../hooks/useFileRename';
+import { goTo, useProblems, type CodeLocation, type EditorInstance } from '../../hooks/useProblems';
+import { editorOptions } from '../../lib/editorOptions';
+import { LANGUAGES } from '../../lib/languages';
+import { registerZmmLanguage } from '../../lib/zmmLanguage';
+import { THEMES } from '../../themes/page';
+import type { EditorSettings, Workspace } from '../../utils/workspace';
+import { Button } from '../ui/button';
+import { Card, CardContent, CardHeader } from '../ui/card';
+import FileItem from './FileItem';
 
 interface CodeEditorBoxProps {
-  activeLanguage: string;
-  files: { [fileName: string]: { code: string; language: string; isSaved: boolean } };
-  activeFile: string;
-  setActiveFile: (file: string) => void;
+  workspace: Workspace;
+  settings: EditorSettings;
+  diagnostics: Diagnostic[];
+  cursorTarget: CodeLocation | null; // moves the cursor there whenever it is set
   onChange: (value: string | undefined) => void;
-  theme: string;
-  fontSize: number;
-  showMinimap: boolean;
-  wordWrap: boolean;
-  lineNumbers: boolean;
-  onAddFile: () => void;
   onSave: () => void;
-  isAutoSave: boolean;
-  onCloseFile: (fileName: string) => void;
-  onRenameFile: (oldName: string, newName: string) => void;
+  onSelectFile: (name: string) => void;
+  onAddFile: () => void;
+  onCloseFile: (name: string) => void;
+  onRenameFile: (from: string, to: string) => void;
+  onEditorMount: (editor: MonacoEditor.IStandaloneCodeEditor) => void;
 }
 
-const CodeEditorBox: React.FC<CodeEditorBoxProps> = ({ 
-  activeLanguage, 
-  files, 
-  activeFile, 
-  setActiveFile, 
-  onChange, 
-  theme,
-  fontSize,
-  showMinimap,
-  wordWrap,
-  lineNumbers,
-  onAddFile,
-  onSave,
-  onCloseFile,
-  onRenameFile
-}) => {
-  const [editorError, setEditorError] = useState<string | null>(null);
-  const [isEditorReady, setIsEditorReady] = useState(false);
+// Encoded, because a file can be renamed to anything.
+const modelPath = (fileName: string) => encodeURIComponent(fileName);
+
+const prepareMonaco: BeforeMount = monaco => {
+  registerZmmLanguage(monaco);
+  for (const { id, data } of THEMES) {
+    if (data) monaco.editor.defineTheme(id, data);
+  }
+};
+
+const CodeEditorBox = ({
+  workspace, settings, diagnostics, cursorTarget,
+  onChange, onSave, onSelectFile, onAddFile, onCloseFile, onRenameFile, onEditorMount,
+}: CodeEditorBoxProps) => {
+  const { files, activeFile } = workspace;
+  const { language, code } = files[activeFile];
+  const [instance, setInstance] = useState<EditorInstance | null>(null);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [showExplorer, setShowExplorer] = useState(false);
-  const [currentLine, setCurrentLine] = useState(1);
-  const [currentColumn, setCurrentColumn] = useState(1);
-  const [renamingFile, setRenamingFile] = useState<string | null>(null);
-  const [renameValue, setRenameValue] = useState('');
+  const [cursor, setCursor] = useState({ lineNumber: 1, column: 1 });
+  const { problems, goToNextProblem } = useProblems(instance, diagnostics);
+  const renaming = useFileRename(onRenameFile);
+  const options = useMemo(() => editorOptions(settings), [settings]);
 
-  const langMap = useMemo(() => ({
-    'cpp': 'cpp',
-    'c': 'c',
-    'zmm': 'z--',
-    'java': 'java',
-    'python': 'python',
-    'javascript': 'javascript',
-    'rust': 'rust',
-    'go': 'go'
-  }), []);
+  // Forget closed and renamed files, or a new file with an old name would get the old text back.
+  useEffect(() => {
+    if (!instance) return;
+    const { monaco } = instance;
+    const open = new Set(Object.keys(files).map(name => monaco.Uri.parse(modelPath(name)).toString()));
+    monaco.editor.getModels()
+      .filter((model: MonacoEditor.ITextModel) => !open.has(model.uri.toString()))
+      .forEach((model: MonacoEditor.ITextModel) => model.dispose());
+  }, [instance, files]);
 
-  const languageLabels = useMemo(() => ({
-    'cpp': 'C++',
-    'c': 'C',
-    'zmm': 'Z--',
-    'java': 'Java',
-    'python': 'Python',
-    'javascript': 'JavaScript',
-    'rust': 'Rust',
-    'go': 'Go'
-  }), []);
+  const tabs = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    tabs.current?.querySelector('[data-active]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  }, [activeFile]);
 
-  const getMonacoLanguage = useCallback((lang: string): string => {
-    return langMap[lang as keyof typeof langMap] || 'javascript';
-  }, [langMap]);
+  // The save shortcut is bound once, so it must look up the current handler each time.
+  const onSaveRef = useRef(onSave);
+  useEffect(() => {
+    onSaveRef.current = onSave;
+  }, [onSave]);
 
-  const handleEditorDidMount: OnMount = useCallback(
-    (editor, monaco): void => {
-      try {
-        monaco.languages.register({ id: 'z--' });
-        monaco.languages.setMonarchTokensProvider('z--', {
-          tokenizer: {
-            root: [
-              [/(start|end|let)/, 'keyword'],
-            ],
-          },
-        });
+  // Runs after the editor has switched to the right tab, because its effects come first.
+  useEffect(() => {
+    if (instance && cursorTarget) goTo(instance, cursorTarget);
+  }, [instance, cursorTarget]);
 
-        
-        monaco.editor.defineTheme('dracula', draculaTheme as MonacoEditor.IStandaloneThemeData);
-        monaco.editor.defineTheme('github-dark', githubDarkTheme as MonacoEditor.IStandaloneThemeData);
-        monaco.editor.defineTheme('github-light', githubLightTheme as MonacoEditor.IStandaloneThemeData);
-        monaco.editor.defineTheme('solarized-dark', solarizedDarkTheme as MonacoEditor.IStandaloneThemeData);
-        monaco.editor.defineTheme('solarized-light', solarizedLightTheme as MonacoEditor.IStandaloneThemeData);
-        monaco.editor.defineTheme('monokai', monokaiTheme as MonacoEditor.IStandaloneThemeData);
-        monaco.editor.defineTheme('night-owl', nightOwlTheme as MonacoEditor.IStandaloneThemeData);
-        monaco.editor.setTheme(theme);
-
-        setIsEditorReady(true);
-        setEditorError(null);
-
-        editor.onDidChangeCursorPosition((e) => {
-          setCurrentLine(e.position.lineNumber);
-          setCurrentColumn(e.position.column);
-        });
-
-        editor.addCommand(
-          monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyS,
-          () => {
-            console.log('Save shortcut pressed');
-            onSave();
-          }
-        );
-      } catch (error) {
-        console.error('Monaco Editor error:', error);
-        setEditorError('Editor failed to initialize');
-      }
-    },
-    [theme, onSave]
-  );
-
-  const handleStartRename = (file: string) => {
-    setRenamingFile(file);
-    setRenameValue(file);
+  const handleMount: OnMount = (editor, monaco) => {
+    setInstance({ editor, monaco });
+    onEditorMount(editor);
+    // Widths measured before the font arrives would put the cursor in the wrong place.
+    document.fonts.load('1em Recursive').then(() => monaco.editor.remeasureFonts());
+    const showPosition = () => setCursor(editor.getPosition() ?? { lineNumber: 1, column: 1 });
+    editor.onDidChangeCursorPosition(showPosition);
+    editor.onDidChangeModel(showPosition); // switching files moves the cursor without the event above
+    editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyS, () => onSaveRef.current());
   };
 
-  const handleFinishRename = (oldName: string) => {
-    onRenameFile(oldName, renameValue);
-    setRenamingFile(null);
+  const closeFile = (name: string) => {
+    flushSync(() => onCloseFile(name));
+    // The button that had the focus may be gone.
+    if (document.activeElement === document.body) tabs.current?.querySelector<HTMLElement>('[data-active] button')?.focus();
   };
 
-  const editorOptions = useMemo(() => ({
-    fontSize: fontSize,
-    minimap: { enabled: showMinimap },
-    scrollBeyondLastLine: false,
-    automaticLayout: true,
-    wordWrap: wordWrap ? 'on' as const : 'off' as const,
-    lineNumbers: lineNumbers ? 'on' as const : 'off' as const,
-    glyphMargin: true,
-    folding: true,
-    lineNumbersMinChars: 3,
-    scrollbar: {
-      vertical: 'auto' as const,
-      horizontal: 'auto' as const,
-      useShadows: false,
-      verticalScrollbarSize: 12,
-      horizontalScrollbarSize: 12,
-      verticalSliderSize: 12,
-      horizontalSliderSize: 12
-    },
-    quickSuggestions: true,
-    parameterHints: { enabled: true },
-    suggestOnTriggerCharacters: true,
-    acceptSuggestionOnEnter: 'on' as const,
-    tabCompletion: 'on' as const,
-    wordBasedSuggestions: 'currentDocument' as const,
-    theme: theme,
-    padding: { top: 20, bottom: 20, left: 16, right: 16 },
-    cursorBlinking: 'smooth' as const,
-    cursorSmoothCaretAnimation: 'on' as const,
-    smoothScrolling: true,
-    contextmenu: true,
-    mouseWheelZoom: true,
-    bracketPairColorization: { enabled: true },
-    guides: {
-      bracketPairs: true,
-      indentation: true,
-      highlightActiveIndentation: true
-    },
-    renderWhitespace: 'selection' as const,
-    renderControlCharacters: true,
-    fontLigatures: true,
-    fontFamily: 'JetBrains Mono, Fira Code, SF Mono, Monaco, Inconsolata, "Roboto Mono", source-code-pro, Menlo, Monaco, Consolas, "Courier New", monospace',
-    matchBrackets: 'always' as const,
-    autoClosingBrackets: 'always' as const,
-    autoClosingQuotes: 'always' as const,
-    autoSurround: 'languageDefined' as const,
-    codeLens: true,
-    colorDecorators: true,
-    dragAndDrop: true,
-    formatOnPaste: true,
-    formatOnType: true,
-    hover: { enabled: true },
-    links: true,
-    occurrencesHighlight: 'singleFile' as const,
-    peekWidgetDefaultFocus: 'tree' as const,
-    quickSuggestionsDelay: 10,
-    renderLineHighlight: 'all' as const,
-    rulers: [],
-    selectionHighlight: true,
-    showFoldingControls: 'always' as const,
-    showUnused: true,
-    snippetSuggestions: 'top' as const,
-    tabSize: 2,
-    insertSpaces: true,
-    detectIndentation: true,
-    useTabStops: true,
-  }), [fontSize, showMinimap, wordWrap, lineNumbers, theme]);
-
-  if (editorError) {
-    return (
-      <Card className={`h-full bg-[#0a0a0f] border-[#1a1a24] shadow-2xl ${isFullscreen ? 'fixed inset-0 z-50' : ''}`}>
-        <CardHeader className="bg-[#0f0f17] border-b border-[#1a1a24] pb-3">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center space-x-2">
-              <Code2 className="w-4 h-4 text-purple-400" />
-              <h3 className="text-sm font-semibold text-gray-100">Z Studio Editor</h3>
-            </div>
-            <Badge variant="outline" className="bg-red-900/20 text-red-400 border-red-400/30">
-              {languageLabels[activeLanguage as keyof typeof languageLabels] || activeLanguage.toUpperCase()}
-            </Badge>
-          </div>
-        </CardHeader>
-        <CardContent className="flex items-center justify-center h-full p-6">
-          <div className="text-center">
-            <AlertCircle className="w-12 h-12 text-red-400 mx-auto mb-4" />
-            <p className="text-red-400 mb-2 font-medium">Editor failed to load</p>
-            <p className="text-gray-400 text-sm">Please refresh the page</p>
-          </div>
-        </CardContent>
-      </Card>
-    );
-  }
+  // Keyed by position, so that a renamed file keeps its elements and the focus.
+  const fileItems = (place: Rename['place'], className: string, nameClassName: string) =>
+    Object.entries(files).map(([name, file], i) => (
+      <FileItem
+        key={i}
+        file={name}
+        place={place}
+        isActive={name === activeFile}
+        isUnsaved={place === 'tab' && file.code !== file.savedCode}
+        renaming={renaming}
+        className={className}
+        nameClassName={nameClassName}
+        onSelect={() => onSelectFile(name)}
+        onClose={() => closeFile(name)}
+      />
+    ));
 
   return (
-    <Card className={`h-full bg-[#0a0a0f] border-[#1a1a24] shadow-2xl overflow-hidden transition-all duration-200 ${isFullscreen ? 'fixed inset-0 z-50' : ''}`}>
-      <CardHeader className="bg-gradient-to-r from-[#0f0f17] to-[#1a1a24] border-b border-[#1a1a24] pb-0">
-        <div className="flex items-center justify-between py-2">
-          <div className="flex items-center space-x-1 sm:space-x-3">
-            <div className="flex items-center space-x-1 sm:space-x-2">
-              <Code2 className="w-4 h-4 sm:w-5 sm:h-5 text-purple-400" />
-              <h3 className="text-sm sm:text-lg font-semibold text-gray-100 tracking-tight">Z Studio Editor</h3>
-            </div>
-            <div className="flex items-center space-x-1 sm:flex">
-              <div className="w-3 h-3 rounded-full bg-red-400 hover:bg-red-300 cursor-pointer transition-colors"></div>
-              <div className="w-3 h-3 rounded-full bg-yellow-400 hover:bg-yellow-300 cursor-pointer transition-colors"></div>
-              <div className="w-3 h-3 rounded-full bg-green-400 hover:bg-green-300 cursor-pointer transition-colors"></div>
-            </div>
+    <Card className={isFullscreen ? 'fixed inset-0 z-50 rounded-none' : 'h-full'}>
+      <CardHeader className="h-13 pl-2">
+        <div className="flex h-full min-w-0 items-start gap-1 pt-2.5" {...renaming.finishAfterClick}>
+          <div
+            ref={tabs} role="group" aria-label="Files"
+            className="flex h-full min-w-0 items-start gap-1 overflow-x-auto overflow-y-hidden [scrollbar-color:var(--color-line)_transparent] [scrollbar-width:thin]"
+          >
+            {fileItems('tab', 'shrink-0', 'max-w-48')}
           </div>
-          <div className="flex items-center space-x-2 sm:space-x-3">
-            <Badge variant="outline" className="bg-purple-900/20 text-purple-400 border-purple-400/30 font-mono text-xs sm:text-sm px-2 sm:px-3 py-1">
-              <span className="sm:hidden">{activeLanguage.toUpperCase()}</span>
-              <span className="hidden sm:inline">{languageLabels[activeLanguage as keyof typeof languageLabels] || activeLanguage.toUpperCase()}</span>
-            </Badge>
-            <div className="flex items-center space-x-1 sm:flex">
-              <Activity className="w-4 h-4 text-green-400" />
-              <span className="text-xs text-green-400">Ready</span>
-            </div>
-            {!isEditorReady && (
-              <Loader2 className="w-3 h-3 sm:w-4 sm:h-4 text-purple-400 animate-spin" />
-            )}
-          </div>
+          <Button size="icon" aria-label="New file" onClick={onAddFile} className="shrink-0 focus-visible:-outline-offset-2">
+            <span className="text-2xl leading-none">+</span>
+          </Button>
         </div>
-        <div className="flex items-center justify-between border-b border-[#1a1a24] pb-0">
-          <div className="flex items-center overflow-x-auto">
-            {Object.keys(files).map(file => (
-              <div
-                key={file}
-                className={`flex items-center px-2 sm:px-4 py-2 rounded-t-lg cursor-pointer ${activeFile === file ? 'bg-[#1a1a24] border-b-2 border-purple-500' : 'bg-[#0f0f17] hover:bg-[#141421]'}`}
-                onClick={() => setActiveFile(file)}
-              >
-                <FileText className="w-3 h-3 sm:w-4 sm:h-4 text-gray-400 mr-1 sm:mr-2" />
-                {renamingFile === file ? (
-                  <input
-                    type="text"
-                    value={renameValue}
-                    onChange={(e) => setRenameValue(e.target.value)}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter') {
-                        handleFinishRename(file);
-                      }
-                    }}
-                    onBlur={() => handleFinishRename(file)}
-                    onClick={(e) => e.stopPropagation()}
-                    autoFocus
-                    className="bg-transparent border-none outline-none text-xs sm:text-sm text-gray-200 w-auto"
-                  />
-                ) : (
-                  <span 
-                    className="text-xs sm:text-sm text-gray-200"
-                    onDoubleClick={(e) => {
-                      e.stopPropagation();
-                      handleStartRename(file);
-                    }}
-                  >
-                    {file}
-                  </span>
-                )}
-                {activeFile === file && !files[file].isSaved && <div className="w-2 h-2 bg-purple-400 rounded-full ml-1 sm:ml-2"></div>}
-                <X 
-                  className="w-3 h-3 sm:w-4 sm:h-4 text-gray-400 hover:text-red-400 ml-1 sm:ml-2 cursor-pointer"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    onCloseFile(file);
-                  }}
-                />
-              </div>
-            ))}
-            <div
-              className="flex items-center px-2 sm:px-4 py-2 text-gray-500 hover:text-gray-300 cursor-pointer transition-colors"
-              onClick={onAddFile}
-            >
-              <span className="text-2xl">+</span>
-            </div>
-          </div>
-          <div className="flex items-center space-x-1">
-            <Button 
-              variant="ghost" 
-              size="sm" 
-              onClick={() => setShowExplorer(!showExplorer)}
-              className={`h-6 sm:h-8 px-2 sm:px-3 text-xs cursor-pointer hover:bg-[#1a1a24] transition-colors ${showExplorer ? 'text-purple-400 bg-[#1a1a24]' : 'text-gray-400 hover:text-gray-200'} hidden sm:flex`}
-            >
-              <FolderOpen className="w-3 h-3 mr-1" />
-              Explorer
-            </Button>
-            <Button 
-              variant="ghost" 
-              size="sm" 
-              onClick={() => setIsFullscreen(!isFullscreen)}
-              className="h-6 sm:h-8 px-2 sm:px-3 text-xs text-gray-400 cursor-pointer hover:text-gray-200 hover:bg-[#1a1a24] transition-colors"
-            >
-              {isFullscreen ? <Minimize2 className="w-3 h-3" /> : <Maximize2 className="w-3 h-3" />}
-            </Button>
-          </div>
+        <div className="flex items-center">
+          <Button
+            size="sm"
+            onClick={() => setShowExplorer(!showExplorer)}
+            aria-expanded={showExplorer}
+            className={`hidden sm:flex ${showExplorer ? 'text-azure' : ''}`}
+          >
+            <FolderOpen />
+            Explorer
+          </Button>
+          <Button size="icon" onClick={() => setIsFullscreen(!isFullscreen)} aria-label={isFullscreen ? 'Exit full screen' : 'Full screen'}>
+            {isFullscreen ? <Minimize2 /> : <Maximize2 />}
+          </Button>
         </div>
       </CardHeader>
-      <CardContent className="p-0 h-full relative">
-        <div className="flex h-full">
-          {showExplorer && (
-            <div className="w-64 bg-[#0f0f17] border-r border-[#1a1a24] p-4 hidden sm:block">
-              <div className="flex items-center justify-between mb-4">
-                <h4 className="text-sm font-medium text-gray-200">Explorer</h4>
-                <Button 
-                  variant="ghost" 
-                  size="sm" 
-                  onClick={() => setShowExplorer(false)}
-                  className="h-6 w-6 p-0 text-gray-400 hover:text-gray-200"
-                >
-                  <X className="w-3 h-3" />
-                </Button>
-              </div>
-              <div className="space-y-2">
-                <div className="flex items-center space-x-2 p-2 rounded hover:bg-[#1a1a24] cursor-pointer">
-                  <FolderOpen className="w-4 h-4 text-blue-400" />
-                  <span className="text-sm text-gray-300">src</span>
-                </div>
-                {Object.keys(files).map(file => (
-                  <div
-                    key={file}
-                    className={`flex items-center space-x-2 p-2 pl-6 rounded ${activeFile === file ? 'bg-[#1a1a24] border-l-2 border-purple-500' : 'hover:bg-[#1a1a24]'} cursor-pointer`}
-                    onClick={() => setActiveFile(file)}
-                  >
-                    <FileText className="w-4 h-4 text-purple-400" />
-                    {renamingFile === file ? (
-                      <input
-                        type="text"
-                        value={renameValue}
-                        onChange={(e) => setRenameValue(e.target.value)}
-                        onKeyDown={(e) => {
-                          if (e.key === 'Enter') {
-                            handleFinishRename(file);
-                          }
-                        }}
-                        onBlur={() => handleFinishRename(file)}
-                        onClick={(e) => e.stopPropagation()}
-                        autoFocus
-                        className="bg-transparent border-none outline-none text-sm text-gray-200 flex-1"
-                      />
-                    ) : (
-                      <span 
-                        className="text-sm text-gray-200 flex-1"
-                        onDoubleClick={(e) => {
-                          e.stopPropagation();
-                          handleStartRename(file);
-                        }}
-                      >
-                        {file}
-                      </span>
-                    )}
-                    <X 
-                      className="w-4 h-4 text-gray-400 hover:text-red-400 cursor-pointer"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        onCloseFile(file);
-                      }}
-                    />
-                  </div>
-                ))}
-              </div>
+
+      <CardContent className="relative flex pb-8">
+        {showExplorer && (
+          <div className="hidden w-56 shrink-0 overflow-y-auto border-r border-line p-2 sm:block">
+            <div className="mb-1 flex items-center justify-between pl-3">
+              <h4 className="text-sm font-semibold">Explorer</h4>
+              <Button size="icon" onClick={() => setShowExplorer(false)} aria-label="Close explorer"><X /></Button>
             </div>
-          )}
-          <div className="flex-1 flex flex-col min-h-0">
-            <div className="flex-1 overflow-hidden">
-              <Editor
-                height="100%"
-                language={getMonacoLanguage(activeLanguage)}
-                theme={theme}
-                value={files[activeFile]?.code}
-                onChange={onChange}
-                onMount={handleEditorDidMount}
-                loading={
-                  <div className="flex items-center justify-center h-full bg-[#0a0a0f]">
-                    <div className="text-center">
-                      <Loader2 className="w-8 h-8 text-purple-400 animate-spin mx-auto mb-4" />
-                      <p className="text-gray-400 text-sm">Loading Z Studio Editor...</p>
-                      <div className="flex items-center justify-center space-x-2 mt-2">
-                        <Zap className="w-4 h-4 text-cyan-400" />
-                        <span className="text-xs text-gray-500">Powered by Z Studio</span>
-                      </div>
-                    </div>
-                  </div>
-                }
-                options={editorOptions}
-              />
-            </div>
+            <div {...renaming.finishAfterClick}>{fileItems('explorer', '', 'min-w-0 flex-1')}</div>
           </div>
+        )}
+        <div className="min-w-0 flex-1">
+          <Editor
+            height="100%"
+            className="scroll-mt-20" // stay clear of the navbar when scrolled to
+            path={modelPath(activeFile)} // one undo history per file
+            language={LANGUAGES[language].monacoId ?? language}
+            theme={settings.theme}
+            value={code}
+            onChange={onChange}
+            beforeMount={prepareMonaco}
+            onMount={handleMount}
+            loading={<Loader2 aria-label="Loading the editor" className="size-6 animate-spin text-azure" />}
+            options={options}
+          />
         </div>
-        <div className="absolute bottom-0 left-0 right-0 bg-[#0f0f17] border-t border-[#1a1a24] px-2 sm:px-4 py-2 z-10">
-          <div className="flex items-center justify-between text-xs">
-            <div className="flex items-center space-x-2 sm:space-x-6">
-              <div className="flex items-center space-x-1 sm:space-x-2">
-                <CheckCircle2 className="w-3 h-3 text-green-400" />
-                <span className="text-gray-400">Ready</span>
-              </div>
-              <div className="flex items-center space-x-2 sm:space-x-4">
-                <span className="text-gray-400">Ln {currentLine}, Col {currentColumn}</span>
-                <span className="text-gray-400 hidden sm:inline">UTF-8</span>
-                <span className="text-purple-400 font-medium">{getMonacoLanguage(activeLanguage).toUpperCase()}</span>
-              </div>
-            </div>
-            <div className="flex items-center space-x-2 sm:space-x-6">
-              <div className="flex items-center space-x-2 sm:space-x-4 sm:flex">
-                <span className="text-gray-400">Spaces: 2</span>
-                <span className="text-gray-400">Tab Size: 2</span>
-              </div>
-              <div className="flex items-center space-x-2">
-                <div className="w-2 h-2 bg-green-400 rounded-full"></div>
-                <span className="text-green-400">Z Studio</span>
-              </div>
-            </div>
-          </div>
+        <div className="absolute inset-x-0 bottom-0 flex h-8 items-center justify-between border-t border-line px-4 text-xs text-soft [&_svg]:size-3.5">
+          {problems.length > 0 ? (
+            <button
+              type="button"
+              onClick={goToNextProblem}
+              title="Go to next problem (F8)"
+              className="flex cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-sm text-coral hover:text-snow focus-visible:outline-2 focus-visible:outline-azure"
+            >
+              <AlertCircle />
+              {problems.length} {problems.length === 1 ? 'problem' : 'problems'}
+            </button>
+          ) : (
+            <span className="flex items-center gap-1.5"><CheckCircle2 className="text-mint" />Ready</span>
+          )}
+          <span>Ln {cursor.lineNumber}, Col {cursor.column}</span>
         </div>
       </CardContent>
     </Card>
