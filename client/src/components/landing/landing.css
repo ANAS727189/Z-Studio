@@ -156,3 +156,10 @@
   .landing .card > div { grid-template-columns: minmax(0, 1fr); }
   .landing .card code { overflow-wrap: anywhere; }
 }
+
+@media (max-width: 26rem) {
+  .landing .top nav a:nth-child(2) { display: none; } /* GitHub is also at the end of the page */
+}
+@media (max-width: 21rem) {
+  .landing .top { font-size: 0.9375rem; }
+}

@@ -6,8 +6,8 @@ const RULES = [
   ['let list = [3, 1, 2]', 'Arrays have a fixed length. list[0] is the first element.'],
   ['if x > 0 { } else { }', 'Conditions need no parentheses.'],
   ['for i = 0, i < 10, i++ { }', 'Start, condition, step. while, break and continue work too.'],
-  ['fun add(a, b) { return a + b }', 'Functions can call themselves.'],
-  ['6 ^ 3 | 1 << 4', 'Bitwise math, on whole numbers.'],
+  ['fun add { arg = (a, b) return a + b }', 'Parameters go in arg. Functions can call themselves.'],
+  ['let mask = 6 ^ 3 | 8', 'Bitwise math, on whole numbers.'],
   ['input(age)', 'Reads a number, or a line if age holds text.'],
   ['print("Hi " + name)', 'Prints one line.'],
 ];
