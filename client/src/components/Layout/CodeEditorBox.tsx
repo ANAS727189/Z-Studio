@@ -46,6 +46,7 @@ interface CodeEditorBoxProps {
   onSave: () => void;
   onCloseFile: (fileName: string) => void;
   onRenameFile: (oldName: string, newName: string) => void;
+  onEditorMount: (editor: MonacoEditor.IStandaloneCodeEditor) => void;
 }
 
 const CodeEditorBox: React.FC<CodeEditorBoxProps> = ({ 
@@ -62,7 +63,8 @@ const CodeEditorBox: React.FC<CodeEditorBoxProps> = ({
   onAddFile,
   onSave,
   onCloseFile,
-  onRenameFile
+  onRenameFile,
+  onEditorMount
 }) => {
   const [isEditorReady, setIsEditorReady] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
@@ -122,6 +124,7 @@ const CodeEditorBox: React.FC<CodeEditorBoxProps> = ({
 
   const handleEditorDidMount: OnMount = (editor, monaco) => {
     setIsEditorReady(true);
+    onEditorMount(editor);
     editor.onDidChangeCursorPosition((e) => {
       setCurrentLine(e.position.lineNumber);
       setCurrentColumn(e.position.column);
