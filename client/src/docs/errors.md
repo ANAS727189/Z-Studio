@@ -104,6 +104,7 @@ These say what the compiler expected and what it found in that place.
 | `Expected { before (. Parameters go inside, like arg = (a, b)` | `fun f(a) { }` | Write `fun f {` and put `arg = (a)` on the next line |
 | `arg must be the first line of a function` | `fun f {; print(1); arg = (a); }` | Move `arg` to the top of the block |
 | `f expects 1 argument, got 2` | `fun f {; arg = (a); }; f(1, 2)` | Pass as many values as there are parameters |
+| `f is a function. To call it, write f(...)` | `fun f { }; print(f)` | Add the brackets, even when there is nothing to pass |
 | `f takes a number for a elsewhere, so it can't take a string here` | `fun f {; arg = (a); }; f(1); f("x")` | Pass the same type in every call |
 | `f returns a number elsewhere, so it can't return a string here` | `fun f {; if 1 { return 1 }; return "x"; }` | Return the same type everywhere |
 | `Function f has more than one parameter a` | `fun f {; arg = (a, a); }` | Rename one |
@@ -115,7 +116,8 @@ These say what the compiler expected and what it found in that place.
 
 | Message | Code | Fix |
 |---|---|---|
-| `a is an array, so it needs an index, like a[0]` | `let a = [1, 2]; print(a)` | Use one element at a time. You can't print, copy or pass a whole array |
+| `a is an array, so it needs an index, like a[0]` | `let a = [1, 2]; print(a)` | Use one element at a time. You can't print or copy a whole array |
+| `a is an array, and arrays can't be passed to a function` | `fun f {; arg = (x); }; let a = [1]; f(a)` | Let the function use the global array. See [Arrays and functions](/docs/arrays#arrays-and-functions) |
 | `a is not an array` | `let a = 5; print(a[0])` | Only arrays have elements. Strings don't |
 | `Array elements must all be the same type` | `let a = [1, "b"]` | Use two arrays |
 | `Nested arrays are not supported` | `let a = [[1], [2]]` | Use one long array, and work out the index as `row * width + column` |

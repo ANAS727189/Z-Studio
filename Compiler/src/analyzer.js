@@ -113,6 +113,10 @@ export class Analyzer {
   }
 
   reportUndefinedVariable(name, fn, words = []) {
+    if (this.functions.has(name)) {
+      this.report(`${name} is a function. To call it, write ${name}(...)`);
+      return;
+    }
     const names = [...(fn?.locals.keys() ?? []), ...this.globals.keys(), ...words];
     this.reportUndefined('variable', name, names);
   }
@@ -131,8 +135,11 @@ export class Analyzer {
       if (!target || !type) return;
       const key = 'returnType' in target ? 'returnType' : 'type';
       const current = target[key];
-      if (!current || (current.kind === 'array' && !current.elem && type.elem)) {
+      if (!current) {
         target[key] = type;
+        this.changed = true;
+      } else if (current.kind === 'array' && !current.elem && type.elem) {
+        target[key] = { ...current, elem: type.elem };
         this.changed = true;
       }
     };
@@ -141,7 +148,10 @@ export class Analyzer {
         refine(this.lookup(node.name, fn), this.infer(node.expr, fn));
       } else if (node instanceof CallNode) {
         const callee = this.functions.get(node.name);
-        node.args.forEach((arg, i) => refine(callee?.params[i], this.infer(arg, fn)));
+        node.args.forEach((arg, i) => {
+          const type = this.infer(arg, fn);
+          if (type?.kind !== 'array') refine(callee?.params[i], type); // checkCall rejects arrays
+        });
       } else if (node instanceof ReturnNode && fn && node.expr) {
         refine(fn, this.infer(node.expr, fn));
       }
@@ -271,7 +281,7 @@ export class Analyzer {
       this.report(`${node.name} is ${describe(type)}, so it can't be set to ${describe(value)}`);
     } else if (type.kind === 'array') {
       if (value.size !== type.size) {
-        this.report(`${node.name} has ${type.size} elements, so it can't be set to an array of ${value.size}`);
+        this.report(`${node.name} has ${type.size} element${type.size === 1 ? '' : 's'}, so it can't be set to an array of ${value.size}`);
       } else if (value.elem.kind !== type.elem.kind) {
         this.report(`${node.name} holds ${type.elem.kind === 'string' ? 'strings' : 'numbers'}, so it can't be set to an array of ${value.elem.kind === 'string' ? 'strings' : 'numbers'}`);
       }
@@ -382,7 +392,7 @@ export class Analyzer {
   }
 
   checkCall(node, fn) {
-    const args = node.args.map(arg => this.check(arg, fn));
+    const args = node.args.map(arg => this.checkArgument(arg, fn));
     const callee = this.functions.get(node.name);
     if (!callee) {
       this.reportUndefined('function', node.name, [...this.functions.keys(), 'print', 'input']);
@@ -400,6 +410,18 @@ export class Analyzer {
       }
     });
     return callee.returnType;
+  }
+
+  checkArgument(node, fn) {
+    if (node instanceof ArrayLiteralNode) {
+      this.report("Arrays can't be passed to a function", node.loc);
+      return null;
+    }
+    if (node instanceof VarNode && this.lookup(node.name, fn)?.type.kind === 'array') {
+      this.report(`${node.name} is an array, and arrays can't be passed to a function`, node.loc);
+      return null;
+    }
+    return this.check(node, fn);
   }
 
   checkOperator(op, left, right) {

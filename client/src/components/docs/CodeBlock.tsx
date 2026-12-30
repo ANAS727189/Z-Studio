@@ -7,7 +7,7 @@ import { encodeShare } from '../../utils/share';
 import { highlight } from '../code/highlight';
 
 const NAMES: Record<string, string> = {
-  zmm: 'Z--', bash: 'Terminal', c: 'C', llvm: 'LLVM IR', wasm: 'WebAssembly', js: 'JavaScript', json: 'JSON', output: 'Output',
+  zmm: 'Z--', bash: 'Terminal', c: 'C', llvm: 'LLVM IR', wasm: 'WebAssembly', js: 'JavaScript', text: 'Text', json: 'JSON', output: 'Output',
 };
 const GENERATED = { llvm: 'ir', c: 'c', wasm: 'wasm' } as const;
 
