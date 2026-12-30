@@ -11,11 +11,11 @@ const examples = ['Readme.md', 'docs/zmm-lang.md'].flatMap(file => {
   return [...blocks].map((m, i) => [`${file} example ${i + 1}`, m[1]]);
 });
 
-describe.skipIf(!LLI)('documentation examples', () => {
+describe.each([['llvm', LLI], ['wasm', true]])('documentation examples with the %s backend', (backend, enabled) => {
   test('were found', () => expect(examples.length).toBeGreaterThan(15));
 
-  test.each(examples)('%s', (_name, source) => {
-    const r = run(source, { stdin: '3 4 1' });
+  test.skipIf(!enabled).each(examples)('%s', (_name, source) => {
+    const r = run(source, { stdin: '3 4 1', backend });
     expect(r.errors).toBeUndefined();
     expect(r.stderr).toBe('');
     if (source.includes('print')) expect(r.stdout).not.toBe('');

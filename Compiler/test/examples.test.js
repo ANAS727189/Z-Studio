@@ -16,10 +16,10 @@ test('every example is listed once and has an expected output', () => {
   for (const { name, about } of examples) expect(name && about).toBeTruthy();
 });
 
-describe.skipIf(!LLI)('examples', () => {
-  test.each(examples)('$id', ({ id, input = '' }) => {
+describe.each([['llvm', LLI], ['wasm', true]])('examples with the %s backend', (backend, enabled) => {
+  test.skipIf(!enabled).each(examples)('$id', ({ id, input = '' }) => {
     const source = fs.readFileSync(`${programs}${id}.zmm`, 'utf8');
-    const r = run(source, { stdin: input });
+    const r = run(source, { stdin: input, backend });
     expect(r.errors).toBeUndefined();
     expect(r.stderr).toBe('');
     expect(r.status).toBe(0);

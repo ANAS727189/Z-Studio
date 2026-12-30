@@ -1,7 +1,7 @@
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
-import { HAS_CC, LLI, run } from './helpers.js';
+import { HAS_CC, LLI, run, wrap } from './helpers.js';
 
 // [name, program body, expected output lines, stdin]
 const programs = [
@@ -55,9 +55,7 @@ const programs = [
   ['recursion', 'fun fib {\narg = (n)\nif n <= 1 { return n }\nreturn fib(n - 1) + fib(n - 2)\n}\nprint(fib(15))', ['610']],
 ];
 
-const wrap = body => `start\n${body}\nend\n`;
-
-for (const [backend, enabled] of [['llvm', LLI], ['c', HAS_CC]]) {
+for (const [backend, enabled] of [['llvm', LLI], ['c', HAS_CC], ['wasm', true]]) {
   describe.skipIf(!enabled)(`running programs with the ${backend} backend`, () => {
     test.each(programs)('%s', (_name, body, expected, stdin) => {
       const result = run(wrap(body), { stdin, backend });
@@ -104,7 +102,7 @@ for (const [backend, enabled] of [['llvm', LLI], ['c', HAS_CC]]) {
   });
 }
 
-// Every sample in test-code must give the same output from both backends.
+// Every sample in test-code must give the same output from every backend.
 const samples = path.join(path.dirname(fileURLToPath(import.meta.url)), '../test-code');
 describe.skipIf(!LLI || !HAS_CC)('backends agree on the sample programs', () => {
   test.each(fs.readdirSync(samples).filter(f => f.startsWith('test-')))('%s', file => {
@@ -115,5 +113,6 @@ describe.skipIf(!LLI || !HAS_CC)('backends agree on the sample programs', () => 
     expect(llvm.stdout).not.toBe('');
     expect(llvm.status).toBe(0);
     expect(c.stdout).toBe(llvm.stdout);
+    expect(run(source, { stdin: '3 4 2 1', backend: 'wasm' })).toEqual(llvm);
   });
 });

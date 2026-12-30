@@ -24,10 +24,14 @@ describe('compile', () => {
   });
 
   test('only depends on files that work in a browser', () => {
-    for (const file of ['compile', 'lexer', 'token', 'parser', 'range', 'suggest', 'ast', 'analyzer', 'visitor', 'llvm']) {
+    const files = [
+      'compile', 'frontend', 'lexer', 'token', 'parser', 'range', 'suggest', 'ast', 'analyzer', 'visitor', 'llvm',
+      'wasm', 'wasm-binary', 'wasm-runtime', 'wasm-number', 'wasm-text'
+    ];
+    for (const file of files) {
       const source = fs.readFileSync(new URL(`../src/${file}.js`, import.meta.url), 'utf8');
       expect(source).not.toMatch(/from ['"](?!\.\/)/);
-      expect(source).not.toMatch(/\bprocess\./);
+      expect(source).not.toMatch(/\b(process\.|Buffer\b|require\()/);
     }
   });
 });
