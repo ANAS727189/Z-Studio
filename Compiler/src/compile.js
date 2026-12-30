@@ -11,12 +11,11 @@ function tokenize(source) {
   for (;;) {
     const token = lexer.getToken();
     if (token.tokenKind === TokenType.EOF) return tokens;
-    tokens.push({
-      type: Token.getTokenTypeName(token.tokenKind),
-      text: token.tokenText,
-      line: token.line,
-      column: token.column
-    });
+    const { line, column, endLine, endColumn } = token;
+    const entry = { type: Token.getTokenTypeName(token.tokenKind), text: token.tokenText, line, column };
+    // Hidden, like range on nodes.
+    Object.defineProperty(entry, 'range', { value: { line, column, endLine, endColumn } });
+    tokens.push(entry);
   }
 }
 
@@ -24,11 +23,18 @@ function tokenize(source) {
  * Runs the whole pipeline on a program. Uses no Node APIs, so it works in the
  * browser too, and never throws for a bad program.
  *
- * Returns { tokens, ast, ir, c, diagnostics }. Later stages are null when an
- * earlier one failed; diagnostics are { line, column, message }, both 1-based.
+ * Returns { tokens, ast, ir, c, diagnostics } plus where the output came from:
+ * irLines and cLines have one source range (or null) per line of ir and c, and
+ * irRuntime and cRuntime say which of those lines are the runtime library.
+ * Later stages are null when an earlier one failed. Diagnostics are
+ * { line, column, message }, both 1-based.
  */
 export function compile(source) {
-  const result = { tokens: [], ast: null, ir: null, c: null, diagnostics: [] };
+  const result = {
+    tokens: [], ast: null, diagnostics: [],
+    ir: null, irLines: null, irRuntime: null,
+    c: null, cLines: null, cRuntime: null
+  };
   try {
     result.tokens = tokenize(source);
 
@@ -42,13 +48,16 @@ export function compile(source) {
     result.diagnostics = analysis.diagnostics;
     if (result.diagnostics.length > 0) return result;
 
-    const c = new CodeGenerator(analysis);
-    c.visit(ast);
-    result.c = c.generate();
-
-    const llvm = new LLVMGenerator(analysis);
-    llvm.visit(ast);
-    result.ir = llvm.generate();
+    const generate = generator => {
+      generator.visit(ast);
+      return generator.output();
+    };
+    const c = generate(new CodeGenerator(analysis));
+    const ir = generate(new LLVMGenerator(analysis));
+    Object.assign(result, {
+      c: c.code, cLines: c.ranges, cRuntime: c.runtime,
+      ir: ir.code, irLines: ir.ranges, irRuntime: ir.runtime
+    });
   } catch (error) {
     if (!(error instanceof RangeError)) throw error;
     result.diagnostics = [{ line: 1, column: 1, message: 'The program is too deeply nested' }];

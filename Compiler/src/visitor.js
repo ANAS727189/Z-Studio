@@ -96,8 +96,8 @@ const quote = value => `"${value.replace(/\\/g, '\\\\').replace(/"/g, '\\"')}"`;
 class CodeGenerator {
   constructor(analysis = null) {
     this.analysis = analysis;
-    this.header = [RUNTIME];
-    this.code = [];
+    this.lines = []; // { code, range }, where range is the source that produced the line
+    this.range = null;
     this.indent = 0;
     this.fn = null;
     this.line = 1;
@@ -106,15 +106,17 @@ class CodeGenerator {
   visit(node) {
     const method = this[`visit_${node?.kind}`];
     if (!method) throw new Error(`No C visitor for ${node?.kind || 'unknown node'}`);
-    const previous = this.line;
+    const { line, range } = this;
     if (node.loc) this.line = node.loc.line;
+    if (node.range) this.range = node.range;
     const result = method.call(this, node);
-    this.line = previous;
+    this.line = line;
+    this.range = range;
     return result;
   }
 
-  emit(line) {
-    this.code.push('    '.repeat(this.indent) + line);
+  emit(line, range = this.range) {
+    this.lines.push({ code: '    '.repeat(this.indent) + line, range });
   }
 
   block(statements) {
@@ -129,31 +131,32 @@ class CodeGenerator {
     this.analysis ||= analyzeOrThrow(node);
     const functions = [...this.analysis.functions.values()];
 
-    for (const { name, type } of this.analysis.globals.values()) this.emit(this.declaration(name, type));
-    for (const fn of functions) this.emit(`${this.signature(fn)};`);
-    this.emit('');
+    for (const { name, type, range } of this.analysis.globals.values()) this.emit(this.declaration(name, type), range);
+    for (const fn of functions) this.emit(`${this.signature(fn)};`, fn.node.parts.head);
+    this.emit('', null);
 
     for (const fn of functions) {
       this.fn = fn;
-      this.emit(`${this.signature(fn)} {`);
+      const { head, tail } = fn.node.parts;
+      this.emit(`${this.signature(fn)} {`, head);
       this.indent++;
-      for (const { name, type } of fn.locals.values()) {
-        if (!fn.params.some(p => p.name === name)) this.emit(this.declaration(name, type));
+      for (const { name, type, range } of fn.locals.values()) {
+        if (!fn.params.some(p => p.name === name)) this.emit(this.declaration(name, type), range);
       }
       this.indent--;
       this.block(fn.node.body);
       this.indent++;
-      this.emit(`return ${ZERO[fn.returnType.kind]};`);
+      this.emit(`return ${ZERO[fn.returnType.kind]};`, tail);
       this.indent--;
-      this.emit('}');
-      this.emit('');
+      this.emit('}', tail);
+      this.emit('', null);
     }
 
     this.fn = null;
-    this.emit('int main(void) {');
+    this.emit('int main(void) {', node.parts.head);
     this.block(node.statements.filter(s => !(s instanceof FunctionNode)));
-    this.emit('    return 0;');
-    this.emit('}');
+    this.emit('    return 0;', node.parts.tail);
+    this.emit('}', node.parts.tail);
   }
 
   signature(fn) {
@@ -232,19 +235,20 @@ class CodeGenerator {
   }
 
   visit_IfNode(node) {
-    this.emit(`if (${this.visit(node.condition)}) {`);
+    const { head, otherwise, tail } = node.parts;
+    this.emit(`if (${this.visit(node.condition)}) {`, head);
     this.block(node.then_block);
     if (node.else_block) {
-      this.emit('} else {');
+      this.emit('} else {', otherwise);
       this.block(node.else_block);
     }
-    this.emit('}');
+    this.emit('}', tail);
   }
 
   visit_WhileNode(node) {
-    this.emit(`while (${this.visit(node.condition)}) {`);
+    this.emit(`while (${this.visit(node.condition)}) {`, node.parts.head);
     this.block(node.body);
-    this.emit('}');
+    this.emit('}', node.parts.tail);
   }
 
   visit_ForNode(node) {
@@ -252,9 +256,9 @@ class CodeGenerator {
     const step = node.increment instanceof AssignmentNode
       ? this.assignment(node.increment)
       : this.visit(node.increment);
-    this.emit(`for (; ${this.visit(node.condition)}; ${step}) {`);
+    this.emit(`for (; ${this.visit(node.condition)}; ${step}) {`, node.parts.head);
     this.block(node.body);
-    this.emit('}');
+    this.emit('}', node.parts.tail);
   }
 
   visit_BreakNode() {
@@ -339,8 +343,19 @@ class CodeGenerator {
     return `(${this.visit(node.expr)}${node.op.tokenText})`;
   }
 
+  // Returns { code, ranges, runtime }, the same shape as LLVMGenerator.output().
+  output() {
+    const library = [...RUNTIME.split('\n'), ''].map(code => ({ code, range: null }));
+    const lines = [...library, ...this.lines];
+    return {
+      code: lines.map(line => line.code).join('\n'),
+      ranges: lines.map(line => line.range),
+      runtime: [{ start: 0, end: library.length }]
+    };
+  }
+
   generate() {
-    return [...this.header, '', ...this.code].join('\n');
+    return this.output().code;
   }
 }
 

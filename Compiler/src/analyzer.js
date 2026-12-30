@@ -58,7 +58,7 @@ export class Analyzer {
     this.main = program.statements.filter(s => !(s instanceof FunctionNode));
 
     walk(this.main, node => {
-      if (node.name && this.declares(node)) this.declare(this.globals, node.name, null);
+      if (node.name && this.declares(node)) this.declare(this.globals, node.name, null, node.range);
     });
     for (const node of definitions) this.declareFunction(node);
 
@@ -74,8 +74,9 @@ export class Analyzer {
     return node instanceof LetNode || node instanceof AssignmentNode || node instanceof InputNode;
   }
 
-  declare(scope, name, fn) {
-    if (!scope.has(name)) scope.set(name, { name, fn, type: null });
+  // range is where the variable first gets its name.
+  declare(scope, name, fn, range) {
+    if (!scope.has(name)) scope.set(name, { name, fn, type: null, range });
   }
 
   declareFunction(node) {
@@ -86,19 +87,19 @@ export class Analyzer {
     }
     const fn = { name: node.name, node, params: [], locals: new Map(), returnType: null };
     this.functions.set(node.name, fn);
-    for (const name of node.params) {
+    for (const [i, name] of node.params.entries()) {
       if (fn.locals.has(name)) this.report(`Function ${node.name} has more than one parameter ${name}`);
-      this.declare(fn.locals, name, node.name);
+      this.declare(fn.locals, name, node.name, node.parts.params[i]);
       fn.params.push(fn.locals.get(name));
     }
     // let and loop counters are always local. Any other assignment reaches for a global first.
     walk(node.body, child => {
-      if (child instanceof LetNode) this.declare(fn.locals, child.name, node.name);
-      if (child instanceof ForNode) this.declare(fn.locals, child.init.name, node.name);
+      if (child instanceof LetNode) this.declare(fn.locals, child.name, node.name, child.range);
+      if (child instanceof ForNode) this.declare(fn.locals, child.init.name, node.name, child.init.range);
     });
     walk(node.body, child => {
       if (child.name && this.declares(child) && !this.globals.has(child.name)) {
-        this.declare(fn.locals, child.name, node.name);
+        this.declare(fn.locals, child.name, node.name, child.range);
       }
     });
   }
