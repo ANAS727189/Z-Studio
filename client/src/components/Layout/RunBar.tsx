@@ -11,7 +11,6 @@ import { Play, Loader2, Settings, Activity, Zap } from 'lucide-react';
 
 interface RunBarProps {
   activeLanguage: string;
-  selectedLanguage: string;
   onLanguageChange: (value: string) => void;
   onCompile: () => void;
   isCompiling: boolean;
@@ -19,7 +18,7 @@ interface RunBarProps {
   onToggleAutoSave: () => void;
 }
 
-const RunBar = ({ activeLanguage, selectedLanguage, onLanguageChange, onCompile, isCompiling, isAutoSave, onToggleAutoSave }: RunBarProps) => {
+const RunBar = ({ activeLanguage, onLanguageChange, onCompile, isCompiling, isAutoSave, onToggleAutoSave }: RunBarProps) => {
   const languages = [
     { value: 'cpp', label: 'C++', color: 'bg-blue-500', icon: '🔷' },
     { value: 'c', label: 'C', color: 'bg-green-500', icon: '🔗' },
@@ -39,7 +38,7 @@ const RunBar = ({ activeLanguage, selectedLanguage, onLanguageChange, onCompile,
           <div className="flex items-center space-x-2 sm:space-x-3">
             <Settings className="w-4 h-4 text-gray-400" />
             <label className="text-sm font-medium text-gray-300">Language:</label>
-            <Select value={selectedLanguage} onValueChange={onLanguageChange}>
+            <Select value={activeLanguage} onValueChange={onLanguageChange}>
               <SelectTrigger className="w-[140px] sm:w-[180px] bg-[#0f0f17] border-[#1a1a24] text-gray-100 hover:bg-[#141421] focus:ring-purple-500/50">
                 <SelectValue placeholder="Select language" />
               </SelectTrigger>

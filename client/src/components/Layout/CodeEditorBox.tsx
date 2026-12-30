@@ -1,12 +1,13 @@
-import React, { useState, useCallback, useMemo } from 'react';
+import React, { useState, useCallback, useEffect, useMemo, useRef } from 'react';
 import Editor from "@monaco-editor/react";
-import type {OnMount} from "@monaco-editor/react";
+import type { BeforeMount, OnMount } from "@monaco-editor/react";
+import { registerZmmLanguage } from '../../lib/zmmLanguage';
+import type { WorkspaceFile } from '../../utils/workspace';
 import { Card, CardContent, CardHeader } from "../ui/card";
 import { Badge } from "../ui/badge";
 import { Button } from "../ui/button";
 import type { editor as MonacoEditor } from 'monaco-editor';
 import { 
-  AlertCircle, 
   Code2, 
   Loader2, 
   Maximize2, 
@@ -30,7 +31,7 @@ import {
 
 interface CodeEditorBoxProps {
   activeLanguage: string;
-  files: { [fileName: string]: { code: string; language: string; isSaved: boolean } };
+  files: Record<string, WorkspaceFile>;
   activeFile: string;
   setActiveFile: (file: string) => void;
   onChange: (value: string | undefined) => void;
@@ -41,7 +42,6 @@ interface CodeEditorBoxProps {
   lineNumbers: boolean;
   onAddFile: () => void;
   onSave: () => void;
-  isAutoSave: boolean;
   onCloseFile: (fileName: string) => void;
   onRenameFile: (oldName: string, newName: string) => void;
 }
@@ -62,7 +62,6 @@ const CodeEditorBox: React.FC<CodeEditorBoxProps> = ({
   onCloseFile,
   onRenameFile
 }) => {
-  const [editorError, setEditorError] = useState<string | null>(null);
   const [isEditorReady, setIsEditorReady] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [showExplorer, setShowExplorer] = useState(false);
@@ -97,50 +96,36 @@ const CodeEditorBox: React.FC<CodeEditorBoxProps> = ({
     return langMap[lang as keyof typeof langMap] || 'javascript';
   }, [langMap]);
 
-  const handleEditorDidMount: OnMount = useCallback(
-    (editor, monaco): void => {
-      try {
-        monaco.languages.register({ id: 'z--' });
-        monaco.languages.setMonarchTokensProvider('z--', {
-          tokenizer: {
-            root: [
-              [/(start|end|let)/, 'keyword'],
-            ],
-          },
-        });
+  // The save shortcut is bound once, so it must look up the current handler each time.
+  const onSaveRef = useRef(onSave);
+  useEffect(() => {
+    onSaveRef.current = onSave;
+  }, [onSave]);
 
-        
-        monaco.editor.defineTheme('dracula', draculaTheme as MonacoEditor.IStandaloneThemeData);
-        monaco.editor.defineTheme('github-dark', githubDarkTheme as MonacoEditor.IStandaloneThemeData);
-        monaco.editor.defineTheme('github-light', githubLightTheme as MonacoEditor.IStandaloneThemeData);
-        monaco.editor.defineTheme('solarized-dark', solarizedDarkTheme as MonacoEditor.IStandaloneThemeData);
-        monaco.editor.defineTheme('solarized-light', solarizedLightTheme as MonacoEditor.IStandaloneThemeData);
-        monaco.editor.defineTheme('monokai', monokaiTheme as MonacoEditor.IStandaloneThemeData);
-        monaco.editor.defineTheme('night-owl', nightOwlTheme as MonacoEditor.IStandaloneThemeData);
-        monaco.editor.setTheme(theme);
+  const handleEditorWillMount: BeforeMount = (monaco) => {
+    registerZmmLanguage(monaco);
+    const themes = {
+      'dracula': draculaTheme,
+      'github-dark': githubDarkTheme,
+      'github-light': githubLightTheme,
+      'solarized-dark': solarizedDarkTheme,
+      'solarized-light': solarizedLightTheme,
+      'monokai': monokaiTheme,
+      'night-owl': nightOwlTheme,
+    };
+    Object.entries(themes).forEach(([name, data]) => {
+      monaco.editor.defineTheme(name, data as MonacoEditor.IStandaloneThemeData);
+    });
+  };
 
-        setIsEditorReady(true);
-        setEditorError(null);
-
-        editor.onDidChangeCursorPosition((e) => {
-          setCurrentLine(e.position.lineNumber);
-          setCurrentColumn(e.position.column);
-        });
-
-        editor.addCommand(
-          monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyS,
-          () => {
-            console.log('Save shortcut pressed');
-            onSave();
-          }
-        );
-      } catch (error) {
-        console.error('Monaco Editor error:', error);
-        setEditorError('Editor failed to initialize');
-      }
-    },
-    [theme, onSave]
-  );
+  const handleEditorDidMount: OnMount = (editor, monaco) => {
+    setIsEditorReady(true);
+    editor.onDidChangeCursorPosition((e) => {
+      setCurrentLine(e.position.lineNumber);
+      setCurrentColumn(e.position.column);
+    });
+    editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyS, () => onSaveRef.current());
+  };
 
   const handleStartRename = (file: string) => {
     setRenamingFile(file);
@@ -178,7 +163,7 @@ const CodeEditorBox: React.FC<CodeEditorBoxProps> = ({
     tabCompletion: 'on' as const,
     wordBasedSuggestions: 'currentDocument' as const,
     theme: theme,
-    padding: { top: 20, bottom: 20, left: 16, right: 16 },
+    padding: { top: 20, bottom: 56 } /* clears the status bar */,
     cursorBlinking: 'smooth' as const,
     cursorSmoothCaretAnimation: 'on' as const,
     smoothScrolling: true,
@@ -219,31 +204,6 @@ const CodeEditorBox: React.FC<CodeEditorBoxProps> = ({
     detectIndentation: true,
     useTabStops: true,
   }), [fontSize, showMinimap, wordWrap, lineNumbers, theme]);
-
-  if (editorError) {
-    return (
-      <Card className={`h-full bg-[#0a0a0f] border-[#1a1a24] shadow-2xl ${isFullscreen ? 'fixed inset-0 z-50' : ''}`}>
-        <CardHeader className="bg-[#0f0f17] border-b border-[#1a1a24] pb-3">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center space-x-2">
-              <Code2 className="w-4 h-4 text-purple-400" />
-              <h3 className="text-sm font-semibold text-gray-100">Z Studio Editor</h3>
-            </div>
-            <Badge variant="outline" className="bg-red-900/20 text-red-400 border-red-400/30">
-              {languageLabels[activeLanguage as keyof typeof languageLabels] || activeLanguage.toUpperCase()}
-            </Badge>
-          </div>
-        </CardHeader>
-        <CardContent className="flex items-center justify-center h-full p-6">
-          <div className="text-center">
-            <AlertCircle className="w-12 h-12 text-red-400 mx-auto mb-4" />
-            <p className="text-red-400 mb-2 font-medium">Editor failed to load</p>
-            <p className="text-gray-400 text-sm">Please refresh the page</p>
-          </div>
-        </CardContent>
-      </Card>
-    );
-  }
 
   return (
     <Card className={`h-full bg-[#0a0a0f] border-[#1a1a24] shadow-2xl overflow-hidden transition-all duration-200 ${isFullscreen ? 'fixed inset-0 z-50' : ''}`}>
@@ -309,7 +269,7 @@ const CodeEditorBox: React.FC<CodeEditorBoxProps> = ({
                     {file}
                   </span>
                 )}
-                {activeFile === file && !files[file].isSaved && <div className="w-2 h-2 bg-purple-400 rounded-full ml-1 sm:ml-2"></div>}
+                {activeFile === file && files[file].code !== files[file].savedCode && <div className="w-2 h-2 bg-purple-400 rounded-full ml-1 sm:ml-2"></div>}
                 <X 
                   className="w-3 h-3 sm:w-4 sm:h-4 text-gray-400 hover:text-red-400 ml-1 sm:ml-2 cursor-pointer"
                   onClick={(e) => {
@@ -420,6 +380,7 @@ const CodeEditorBox: React.FC<CodeEditorBoxProps> = ({
                 theme={theme}
                 value={files[activeFile]?.code}
                 onChange={onChange}
+                beforeMount={handleEditorWillMount}
                 onMount={handleEditorDidMount}
                 loading={
                   <div className="flex items-center justify-center h-full bg-[#0a0a0f]">

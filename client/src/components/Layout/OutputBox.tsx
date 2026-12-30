@@ -1,64 +1,29 @@
-import React, { useState } from 'react';
+import React from 'react';
 import { Card, CardContent, CardHeader } from '../ui/card';
-import { Monitor, Loader2, AlertCircle, CheckCircle, Copy, Download, Clock, MemoryStick, ChevronDown, ChevronUp } from 'lucide-react';
-import { Button } from '../ui/button';
+import { Monitor, Loader2, AlertCircle, CheckCircle, Copy, Download, Clock, MemoryStick } from 'lucide-react';
+import type { RunResult } from '../../utils/runCode';
 
 interface OutputBoxProps {
-  output?: string;
+  result: RunResult | null; // null until something has run
   isLoading: boolean;
-  compileTime?: number;
-  memoryUsage?: number;
-  error?: string | { message: string; logs: string; suggestions: string };
 }
 
-const OutputBox: React.FC<OutputBoxProps> = ({ output, isLoading, error, compileTime, memoryUsage }) => {
-  const [isLogsOpen, setIsLogsOpen] = useState(false);
-  const [isSuggestionsOpen, setIsSuggestionsOpen] = useState(false);
+const OutputBox: React.FC<OutputBoxProps> = ({ result, isLoading }) => {
+  const error = result?.error;
+  const text = [result?.output.trimEnd(), error].filter(Boolean).join('\n\n');
 
-  const getStatusIcon = () => {
-    if (isLoading) return <Loader2 className="w-4 h-4 text-blue-400 animate-spin" />;
-    if (error) return <AlertCircle className="w-4 h-4 text-red-400" />;
-    if (output) return <CheckCircle className="w-4 h-4 text-green-400" />;
-    return <Monitor className="w-4 h-4 text-gray-400" />;
-  };
+  const status = isLoading
+    ? { icon: <Loader2 className="w-4 h-4 text-blue-400 animate-spin" />, text: 'Executing...', color: 'text-blue-400' }
+    : error
+      ? { icon: <AlertCircle className="w-4 h-4 text-red-400" />, text: 'Error', color: 'text-red-400' }
+      : result
+        ? { icon: <CheckCircle className="w-4 h-4 text-green-400" />, text: 'Output', color: 'text-green-400' }
+        : { icon: <Monitor className="w-4 h-4 text-gray-400" />, text: 'Standard Output', color: 'text-gray-400' };
 
-  const getStatusText = () => {
-    if (isLoading) return 'Executing...';
-    if (error) return 'Execution Error';
-    if (output) return 'Output';
-    return 'Standard Output';
-  };
-
-  const getStatusColor = () => {
-    if (isLoading) return 'text-blue-400';
-    if (error) return 'text-red-400';
-    if (output) return 'text-green-400';
-    return 'text-gray-400';
-  };
-
-  const handleCopy = () => {
-    let textToCopy = '';
-    if (typeof error === 'object' && error) {
-      textToCopy = `${error.message}\n\nLogs:\n${error.logs}\n\nSuggestions:\n${error.suggestions}`;
-    } else if (typeof error === 'string') {
-      textToCopy = error;
-    } else {
-      textToCopy = output || '';
-    }
-    navigator.clipboard.writeText(textToCopy);
-  };
+  const handleCopy = () => navigator.clipboard.writeText(text);
 
   const handleDownload = () => {
-    let textToDownload = '';
-    if (typeof error === 'object' && error) {
-      textToDownload = `${error.message}\n\nLogs:\n${error.logs}\n\nSuggestions:\n${error.suggestions}`;
-    } else if (typeof error === 'string') {
-      textToDownload = error;
-    } else {
-      textToDownload = output || '';
-    }
-    const blob = new Blob([textToDownload], { type: 'text/plain' });
-    const url = URL.createObjectURL(blob);
+    const url = URL.createObjectURL(new Blob([text], { type: 'text/plain' }));
     const a = document.createElement('a');
     a.href = url;
     a.download = 'output.txt';
@@ -71,13 +36,13 @@ const OutputBox: React.FC<OutputBoxProps> = ({ output, isLoading, error, compile
       <CardHeader className="bg-[#1a1a24] border-b border-[#2a2a34] py-2 sm:py-3 flex-shrink-0">
         <div className="flex items-center justify-between">
           <div className="flex items-center space-x-2">
-            {getStatusIcon()}
-            <h3 className={`text-sm font-semibold ${getStatusColor()}`}>
-              {getStatusText()}
+            {status.icon}
+            <h3 className={`text-sm font-semibold ${status.color}`}>
+              {status.text}
             </h3>
           </div>
           <div className="flex items-center space-x-1">
-            {(output || error) && (
+            {text && (
               <button
                 onClick={handleCopy}
                 className="p-1 text-gray-400 hover:text-gray-200 hover:bg-[#2a2a34] rounded transition-colors"
@@ -86,13 +51,15 @@ const OutputBox: React.FC<OutputBoxProps> = ({ output, isLoading, error, compile
                 <Copy className="w-3 h-3" />
               </button>
             )}
-            <button
-              onClick={handleDownload}
-              className="p-1 text-gray-400 hover:text-gray-200 hover:bg-[#2a2a34] rounded transition-colors"
-              title="Download output"
-            >
-              <Download className="w-3 h-3" />
-            </button>
+            {text && (
+              <button
+                onClick={handleDownload}
+                className="p-1 text-gray-400 hover:text-gray-200 hover:bg-[#2a2a34] rounded transition-colors"
+                title="Download output"
+              >
+                <Download className="w-3 h-3" />
+              </button>
+            )}
           </div>
         </div>
       </CardHeader>
@@ -111,65 +78,21 @@ const OutputBox: React.FC<OutputBoxProps> = ({ output, isLoading, error, compile
                   </div>
                 </div>
               </div>
-            ) : error ? (
-              <div className="font-mono text-xs sm:text-sm text-red-400 leading-relaxed bg-red-900/10 p-2 sm:p-3 rounded-lg border border-red-400/20">
-                {typeof error === 'object' ? (
-                  <div className="space-y-3">
-                    <div>
-                      <strong>Error:</strong> {error.message}
-                    </div>
-                    {error.logs && (
-                      <div>
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => setIsLogsOpen(!isLogsOpen)}
-                          className="flex items-center space-x-1 text-red-400 hover:text-red-300 hover:bg-red-900/20 p-1 h-auto"
-                        >
-                          <strong>Logs</strong>
-                          {isLogsOpen ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
-                        </Button>
-                        {isLogsOpen && (
-                          <div className="mt-2 max-h-32 overflow-y-auto scrollbar-thin scrollbar-thumb-[#2a2a34] scrollbar-track-[#0f0f17] bg-[#1a1a24] p-2 rounded">
-                            <pre className="text-xs whitespace-pre-wrap break-words">
-                              {error.logs}
-                            </pre>
-                          </div>
-                        )}
-                      </div>
-                    )}
-                    {error.suggestions && (
-                      <div>
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => setIsSuggestionsOpen(!isSuggestionsOpen)}
-                          className="flex items-center space-x-1 text-red-400 hover:text-red-300 hover:bg-red-900/20 p-1 h-auto"
-                        >
-                          <strong>Suggestions</strong>
-                          {isSuggestionsOpen ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
-                        </Button>
-                        {isSuggestionsOpen && (
-                          <div className="mt-2 max-h-32 overflow-y-auto scrollbar-thin scrollbar-thumb-[#2a2a34] scrollbar-track-[#0f0f17] bg-[#1a1a24] p-2 rounded">
-                            <pre className="text-xs whitespace-pre-wrap break-words">
-                              {error.suggestions}
-                            </pre>
-                          </div>
-                        )}
-                      </div>
-                    )}
-                  </div>
-                ) : (
-                  <pre className="text-xs whitespace-pre-wrap break-words">
+            ) : result ? (
+              <div className="space-y-3 font-mono text-xs sm:text-sm leading-relaxed">
+                {result.output && (
+                  <pre className="whitespace-pre-wrap break-words text-gray-100 bg-[#1a1a24] p-2 sm:p-3 rounded-lg border border-[#2a2a34]">
+                    {result.output}
+                  </pre>
+                )}
+                {error && (
+                  <pre className="whitespace-pre-wrap break-words text-red-400 bg-red-900/10 p-2 sm:p-3 rounded-lg border border-red-400/20">
                     {error}
                   </pre>
                 )}
-              </div>
-            ) : output ? (
-              <div className="font-mono text-xs sm:text-sm text-gray-100 leading-relaxed bg-[#1a1a24] p-2 sm:p-3 rounded-lg border border-[#2a2a34]">
-                <pre className="whitespace-pre-wrap break-words">
-                  {output}
-                </pre>
+                {!result.output && !error && (
+                  <p className="text-gray-500">The program finished without printing anything.</p>
+                )}
               </div>
             ) : (
               <div className="flex items-center justify-center h-full text-center">
@@ -190,22 +113,20 @@ const OutputBox: React.FC<OutputBoxProps> = ({ output, isLoading, error, compile
         </div>
       </CardContent>
 
-      {!isLoading && (compileTime !== undefined || memoryUsage !== undefined) && (
+      {!isLoading && (
         <div className="bg-[#1a1a24] border-t border-[#2a2a34] px-3 sm:px-4 py-2 flex-shrink-0">
           <div className="flex items-center justify-between text-xs">
             <div className="flex items-center space-x-2 sm:space-x-4">
-              {compileTime !== undefined && (
+              {typeof result?.seconds === 'number' && (
                 <div className="flex items-center space-x-1 text-gray-400">
                   <Clock className="w-3 h-3" />
-                  <span className="hidden sm:inline">Execution: {compileTime}s</span>
-                  <span className="sm:hidden">{compileTime}s</span>
+                  <span>{result.seconds.toFixed(3)}s</span>
                 </div>
               )}
-              {memoryUsage !== undefined && (
+              {typeof result?.memoryKB === 'number' && (
                 <div className="flex items-center space-x-1 text-gray-400">
                   <MemoryStick className="w-3 h-3" />
-                  <span className="hidden sm:inline">Memory: {memoryUsage}KB</span>
-                  <span className="sm:hidden">{memoryUsage}KB</span>
+                  <span>{result.memoryKB}KB</span>
                 </div>
               )}
             </div>

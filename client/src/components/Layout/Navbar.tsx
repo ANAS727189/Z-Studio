@@ -3,8 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { AlertCircle, RefreshCcw, Settings, User, Copy, RotateCcw, Grid3x3, WrapText, FileText, Type, Palette, ChevronDown, CheckCircle2 } from 'lucide-react';
 import { Button } from '../ui/button';
 
-const RANDOM_CAT_API_KEY = import.meta.env.VITE_RANDOM_CAT_API;
-const API_URI = import.meta.env.VITE_RANDOM_CAT_API_URI;
+const CAT_API_URI = 'https://api.thecatapi.com/v1/images/search';
 
 interface NavbarProps {
   handleCopy: () => void;
@@ -45,11 +44,7 @@ const Navbar = ({
     try {
       setIsLoading(true);
       setError(null);
-      const res = await fetch(`${API_URI}`, {
-        headers: {
-          'x-api-key': RANDOM_CAT_API_KEY
-        }
-      });
+      const res = await fetch(CAT_API_URI);
       if (!res.ok) {
         throw new Error(`HTTP error! status: ${res.status}`);
       }

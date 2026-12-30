@@ -43,9 +43,9 @@ const Docs: React.FC = () => {
   };
 
   return (
-    <div className="flex min-h-screen bg-[#0f0f17] text-gray-200">
+    <div className="flex flex-col md:flex-row min-h-screen bg-[#0f0f17] text-gray-200">
       <Sidebar activeSection={activeSection} setActiveSection={setActiveSection} />
-      <main className="flex-1 p-8 overflow-y-auto">
+      <main className="flex-1 min-w-0 p-4 md:p-8 overflow-y-auto">
         <div className="max-w-4xl mx-auto">
           {renderContent()}
         </div>
