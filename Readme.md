@@ -6,13 +6,15 @@
 
 ---
 
-## Demo
+## Screenshots
 
-<p align="center">
+![The Z Studio editor with a Z-- program and the WebAssembly the compiler made from it](docs/screenshots/landing.webp)
+
+<!-- <p align="center">
   <a href="https://www.youtube.com/watch?v=fw6ugNq17QU">
     <img src="https://img.youtube.com/vi/fw6ugNq17QU/maxresdefault.jpg" width="80%">
   </a>
-</p>
+</p> -->
 
 ![The Z Studio editor with a Z-- program and the WebAssembly the compiler made from it](client/public/z-studio-editor.webp)
 
