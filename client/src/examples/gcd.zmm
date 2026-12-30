@@ -1,0 +1,22 @@
+start
+  // Euclid's algorithm: replace the pair (a, b) with (b, a % b) until b is 0.
+  fun gcd {
+    arg = (a, b)
+    while b != 0 {
+      let rest = a % b
+      print(a + " % " + b + " = " + rest)
+      a = b
+      b = rest
+    }
+    return a
+  }
+
+  let a
+  let b
+  input(a)
+  input(b)
+
+  let divisor = gcd(a, b)
+  print("Greatest common divisor: " + divisor)
+  print("Least common multiple: " + a * b / divisor)
+end

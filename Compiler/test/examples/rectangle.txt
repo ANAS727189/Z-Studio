@@ -1,0 +1,5 @@
+Width: 6
+Height: 4
+Area: 24
+Perimeter: 20
+Width / height: 1.5

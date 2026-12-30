@@ -1,0 +1,11 @@
+start
+  // Every program sits between start and end.
+  let name = "Z--"
+  let n = 7
+
+  print("Hello from " + name + "!")
+
+  // + also joins a string with a number.
+  print("Twice " + n + " is " + n * 2)
+  print("Half of " + n + " is " + n / 2)
+end

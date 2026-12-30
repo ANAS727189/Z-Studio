@@ -1,0 +1,27 @@
+start
+  // Halve even numbers, turn odd ones into 3n + 1.
+  // Every number tried so far ends at 1. Nobody has proved that all of them do.
+  let n
+  input(n)
+
+  let path = "" + n
+  let steps = 0
+  let highest = n
+
+  while n > 1 {
+    if n % 2 == 0 {
+      n /= 2
+    } else {
+      n = 3 * n + 1
+    }
+    if n > highest {
+      highest = n
+    }
+    path += " " + n
+    steps++
+  }
+
+  print(path)
+  print("Steps: " + steps)
+  print("Highest: " + highest)
+end

@@ -1,0 +1,37 @@
+start
+  // Each character is a point (cx, cy). Repeat z = z * z + c and count the
+  // steps until z runs away. Points that never do are inside the set.
+  let columns = 44
+  let rows = 17
+  let limit = 60
+
+  // A character for each speed, from quick escapes to slow ones.
+  let shades = [" ", ".", ":", "-", "=", "+", "*", "%"]
+
+  for row = 0, row < rows, row++ {
+    let cy = (row - (rows - 1) / 2) * 0.15
+    let line = ""
+
+    for column = 0, column < columns, column++ {
+      let cx = column * 0.066 - 2.1
+      let x = 0
+      let y = 0
+      let steps = 0
+      while x * x + y * y <= 4 && steps < limit {
+        let next = x * x - y * y + cx
+        y = 2 * x * y + cy
+        x = next
+        steps++
+      }
+
+      if steps == limit {
+        line += "@"
+      } else if steps > 15 {
+        line += shades[7]
+      } else {
+        line += shades[(steps - steps % 2) / 2]
+      }
+    }
+    print(line)
+  }
+end

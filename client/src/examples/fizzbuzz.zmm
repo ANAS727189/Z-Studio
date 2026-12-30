@@ -1,0 +1,18 @@
+start
+  // Multiples of 3 become Fizz, multiples of 5 become Buzz.
+  for i = 1, i <= 20, i++ {
+    let word = ""
+    if i % 3 == 0 {
+      word += "Fizz"
+    }
+    if i % 5 == 0 {
+      word += "Buzz"
+    }
+
+    // Still empty, so it was a multiple of neither.
+    if word == "" {
+      word += i
+    }
+    print(word)
+  }
+end
