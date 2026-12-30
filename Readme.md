@@ -14,6 +14,8 @@
   </a>
 </p>
 
+![The Z Studio editor with a Z-- program and the WebAssembly the compiler made from it](client/public/z-studio-editor.webp)
+
 ---
 
 ## Key Features
@@ -45,7 +47,13 @@
 * A Compiler panel with the tokens, syntax tree, LLVM IR, C and WebAssembly of a Z-- program, each linked to the source line it came from.
 * Auto-save in your browser, multiple files, and Ctrl+S to save by hand.
 * Share links that hold the code, language and input after the `#`, so nothing is stored on a server.
+* Eleven editor themes, and a random cat next to the name. Click it for another one.
 * Example programs that open in a new tab. They live in `client/src/examples/`, listed in `examples.json`, with expected outputs in `Compiler/test/examples/`.
+
+
+**Docs Site** at `/docs`
+* 28 pages on the language, the editor and how the compiler works, with search and code that opens in the editor.
+* The pages are Markdown files in `client/src/docs/`. A test runs every Z-- program in them.
 
 
 **Server Backend** (the editor needs it only for languages other than Z--)

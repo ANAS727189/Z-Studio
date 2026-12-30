@@ -27,7 +27,7 @@ const Docs = () => {
   const [previous, next] = page ? [PAGES[at - 1], PAGES[at + 1]] : [];
 
   useEffect(() => {
-    document.title = `${page?.title ?? 'Page not found'} | Z-- docs`;
+    document.title = `${page?.title ?? 'Page not found'} | Z Studio`;
     return () => { document.title = SITE_TITLE; };
   }, [page]);
 
