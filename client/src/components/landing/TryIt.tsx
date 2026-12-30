@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { EXAMPLES } from '../../examples';
 import { useRun } from '../../hooks/useRun';
+import ProgramInput from '../Layout/ProgramInput';
 import { encodeShare } from '../../utils/share';
 import CodeInput from './CodeInput';
 import { EDITOR } from './links';
@@ -16,7 +17,7 @@ const TryIt = () => {
   const navigate = useNavigate();
   const [program, setProgram] = useState(PROGRAMS[0]);
   const [code, setCode] = useState(program.code);
-  const { result, isRunning, run, stop } = useRun();
+  const { result, isRunning, run, stop, sendInput } = useRun({ canType: true });
 
   const runRef = useRef(run);
   useEffect(() => {
@@ -34,7 +35,8 @@ const TryIt = () => {
     navigate(EDITOR + (hash ?? ''));
   };
 
-  const status = isRunning ? 'Running'
+  const status = result?.typing === 'needed' ? 'Waiting for input'
+    : isRunning ? 'Running'
     : result?.error ? 'Stopped at an error'
     : result?.isStopped ? 'Stopped'
     : result?.seconds != null ? `Ran in ${duration(result.seconds)} on your device`
@@ -54,6 +56,7 @@ const TryIt = () => {
         <CodeInput key={program.id} value={code} onChange={setCode} onRun={() => run('zmm', code, '')} />
         <div className="try-output" role="region" aria-label="Output" tabIndex={0}>
           <pre>{result?.output}</pre>
+          {result?.typing && <ProgramInput isNeeded={result.typing === 'needed'} onSend={sendInput} />}
           {result?.error && <p className="try-error">{result.error}</p>}
         </div>
       </div>

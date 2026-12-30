@@ -37,7 +37,7 @@ const LandingPage = () => {
         </section>
 
         <section>
-          <h2>The whole language fits on a card</h2>
+          <h2>The language fits on a card</h2>
           <p>Every program sits between <code>start</code> and <code>end</code>. The rest you can pick up in ten minutes.</p>
           <LanguageCard />
           <p><Link to="/docs">Read the docs</Link></p>
