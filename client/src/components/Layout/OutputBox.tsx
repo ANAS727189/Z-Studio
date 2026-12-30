@@ -2,13 +2,16 @@ import React from 'react';
 import { Card, CardContent, CardHeader } from '../ui/card';
 import { Monitor, Loader2, AlertCircle, CheckCircle, Copy, Download, Clock, MemoryStick } from 'lucide-react';
 import type { RunResult } from '../../utils/runCode';
+import type { CodeLocation } from '../../hooks/useProblems';
+import ErrorText from './ErrorText';
 
 interface OutputBoxProps {
   result: RunResult | null; // null until something has run
   isLoading: boolean;
+  onGoToError?: (location: CodeLocation) => void;
 }
 
-const OutputBox: React.FC<OutputBoxProps> = ({ result, isLoading }) => {
+const OutputBox: React.FC<OutputBoxProps> = ({ result, isLoading, onGoToError }) => {
   const error = result?.error;
   const text = [result?.output.trimEnd(), error].filter(Boolean).join('\n\n');
 
@@ -87,7 +90,7 @@ const OutputBox: React.FC<OutputBoxProps> = ({ result, isLoading }) => {
                 )}
                 {error && (
                   <pre className="whitespace-pre-wrap break-words text-red-400 bg-red-900/10 p-2 sm:p-3 rounded-lg border border-red-400/20">
-                    {error}
+                    <ErrorText text={error} onGoTo={onGoToError} />
                   </pre>
                 )}
                 {!result.output && !error && (

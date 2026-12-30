@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import type { Diagnostic } from '@compiler/compile.js';
 import { InputBox, OutputBox, CodeEditorBox, RunBar, Navbar } from '../components/page';
 import { useCompilation } from '../hooks/useCompilation';
+import type { CodeLocation } from '../hooks/useProblems';
 import { LANGUAGES, type LanguageKey } from '../lib/languages';
 import { runCode, type RunResult } from '../utils/runCode';
 import {
@@ -18,10 +19,12 @@ const CodeEditorPage = () => {
   const [settings, setSettings] = useState(initial.settings);
   const [result, setResult] = useState<RunResult | null>(null);
   const [isCompiling, setIsCompiling] = useState(false);
+  const [ranFile, setRanFile] = useState('');
+  const [cursorTarget, setCursorTarget] = useState<CodeLocation | null>(null);
 
   const { files, activeFile } = workspace;
   const { language, code } = files[activeFile];
-  const compilation = useCompilation(language, code);
+  const compilation = useCompilation(language, code, activeFile);
 
   useEffect(() => {
     storeEditor({ workspace, input, settings });
@@ -39,9 +42,15 @@ const CodeEditorPage = () => {
 
   const handleCompile = async () => {
     setIsCompiling(true);
+    setRanFile(activeFile);
     setResult(null);
     setResult(await runCode(language, code, input));
     setIsCompiling(false);
+  };
+
+  const goToError = (location: CodeLocation) => {
+    setWorkspace(w => ({ ...w, activeFile: ranFile }));
+    setCursorTarget({ ...location });
   };
 
   const handleChange = (value = '') =>
@@ -99,6 +108,7 @@ const CodeEditorPage = () => {
             activeLanguage={language}
             files={files}
             diagnostics={compilation?.diagnostics ?? NO_DIAGNOSTICS}
+            cursorTarget={cursorTarget}
             activeFile={activeFile}
             setActiveFile={name => setWorkspace(w => ({ ...w, activeFile: name }))}
             onChange={handleChange}
@@ -118,7 +128,11 @@ const CodeEditorPage = () => {
             <InputBox input={input} onChange={setInput} />
           </div>
           <div className="min-h-0 h-64 lg:h-auto">
-            <OutputBox result={result} isLoading={isCompiling} />
+            <OutputBox
+              result={result}
+              isLoading={isCompiling}
+              onGoToError={files[ranFile]?.language === 'zmm' ? goToError : undefined}
+            />
           </div>
         </div>
       </div>

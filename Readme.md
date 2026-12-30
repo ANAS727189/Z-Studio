@@ -34,7 +34,7 @@
 
 * Implements key compiler stages by hand for learning and extensibility.
 * Generates human-readable C code for portability and LLVM IR for optimizations.
-* Catches type errors, undefined names and wrong argument counts before running, with line numbers.
+* Underlines type errors, undefined names and wrong argument counts in the editor as you type.
 
 
 **Modern Web-Based Editor**

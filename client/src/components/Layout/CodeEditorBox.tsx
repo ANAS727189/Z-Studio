@@ -2,6 +2,7 @@ import React, { useState, useCallback, useEffect, useMemo, useRef } from 'react'
 import Editor from "@monaco-editor/react";
 import type { BeforeMount, OnMount } from "@monaco-editor/react";
 import { registerZmmLanguage } from '../../lib/zmmLanguage';
+import { goTo, useProblems, type CodeLocation, type EditorInstance } from '../../hooks/useProblems';
 import type { Diagnostic } from '@compiler/compile.js';
 import type { WorkspaceFile } from '../../utils/workspace';
 import { Card, CardContent, CardHeader } from "../ui/card";
@@ -18,6 +19,7 @@ import {
   Zap,
   Activity,
   CheckCircle2,
+  AlertCircle,
   X
 } from "lucide-react";
 import {
@@ -35,6 +37,7 @@ interface CodeEditorBoxProps {
   files: Record<string, WorkspaceFile>;
   activeFile: string;
   diagnostics: Diagnostic[];
+  cursorTarget: CodeLocation | null; // moves the cursor there whenever it is set
   setActiveFile: (file: string) => void;
   onChange: (value: string | undefined) => void;
   theme: string;
@@ -52,6 +55,8 @@ const CodeEditorBox: React.FC<CodeEditorBoxProps> = ({
   activeLanguage, 
   files, 
   activeFile, 
+  diagnostics,
+  cursorTarget,
   setActiveFile, 
   onChange, 
   theme,
@@ -64,7 +69,8 @@ const CodeEditorBox: React.FC<CodeEditorBoxProps> = ({
   onCloseFile,
   onRenameFile
 }) => {
-  const [isEditorReady, setIsEditorReady] = useState(false);
+  const [instance, setInstance] = useState<EditorInstance | null>(null);
+  const { problems, goToNextProblem } = useProblems(instance, diagnostics);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [showExplorer, setShowExplorer] = useState(false);
   const [currentLine, setCurrentLine] = useState(1);
@@ -104,6 +110,11 @@ const CodeEditorBox: React.FC<CodeEditorBoxProps> = ({
     onSaveRef.current = onSave;
   }, [onSave]);
 
+  // Runs after the editor has switched to the right tab, because its effects come first.
+  useEffect(() => {
+    if (instance && cursorTarget) goTo(instance, cursorTarget);
+  }, [instance, cursorTarget]);
+
   const handleEditorWillMount: BeforeMount = (monaco) => {
     registerZmmLanguage(monaco);
     const themes = {
@@ -121,7 +132,7 @@ const CodeEditorBox: React.FC<CodeEditorBoxProps> = ({
   };
 
   const handleEditorDidMount: OnMount = (editor, monaco) => {
-    setIsEditorReady(true);
+    setInstance({ editor, monaco });
     editor.onDidChangeCursorPosition((e) => {
       setCurrentLine(e.position.lineNumber);
       setCurrentColumn(e.position.column);
@@ -144,6 +155,7 @@ const CodeEditorBox: React.FC<CodeEditorBoxProps> = ({
     minimap: { enabled: showMinimap },
     scrollBeyondLastLine: false,
     automaticLayout: true,
+    fixedOverflowWidgets: true, // or the card cuts off messages on the first lines
     wordWrap: wordWrap ? 'on' as const : 'off' as const,
     lineNumbers: lineNumbers ? 'on' as const : 'off' as const,
     glyphMargin: true,
@@ -231,7 +243,7 @@ const CodeEditorBox: React.FC<CodeEditorBoxProps> = ({
               <Activity className="w-4 h-4 text-green-400" />
               <span className="text-xs text-green-400">Ready</span>
             </div>
-            {!isEditorReady && (
+            {!instance && (
               <Loader2 className="w-3 h-3 sm:w-4 sm:h-4 text-purple-400 animate-spin" />
             )}
           </div>
@@ -378,6 +390,7 @@ const CodeEditorBox: React.FC<CodeEditorBoxProps> = ({
             <div className="flex-1 overflow-hidden">
               <Editor
                 height="100%"
+                className="scroll-mt-20" // stay clear of the navbar when scrolled to
                 language={getMonacoLanguage(activeLanguage)}
                 theme={theme}
                 value={files[activeFile]?.code}
@@ -404,10 +417,22 @@ const CodeEditorBox: React.FC<CodeEditorBoxProps> = ({
         <div className="absolute bottom-0 left-0 right-0 bg-[#0f0f17] border-t border-[#1a1a24] px-2 sm:px-4 py-2 z-10">
           <div className="flex items-center justify-between text-xs">
             <div className="flex items-center space-x-2 sm:space-x-6">
-              <div className="flex items-center space-x-1 sm:space-x-2">
-                <CheckCircle2 className="w-3 h-3 text-green-400" />
-                <span className="text-gray-400">Ready</span>
-              </div>
+              {problems.length > 0 ? (
+                <button
+                  type="button"
+                  onClick={goToNextProblem}
+                  title="Go to next problem (F8)"
+                  className="flex items-center space-x-1 sm:space-x-2 whitespace-nowrap cursor-pointer rounded-sm text-red-400 hover:text-red-300 focus-visible:outline-2 focus-visible:outline-purple-400"
+                >
+                  <AlertCircle className="w-3 h-3" />
+                  <span>{problems.length} {problems.length === 1 ? 'problem' : 'problems'}</span>
+                </button>
+              ) : (
+                <div className="flex items-center space-x-1 sm:space-x-2">
+                  <CheckCircle2 className="w-3 h-3 text-green-400" />
+                  <span className="text-gray-400">Ready</span>
+                </div>
+              )}
               <div className="flex items-center space-x-2 sm:space-x-4">
                 <span className="text-gray-400">Ln {currentLine}, Col {currentColumn}</span>
                 <span className="text-gray-400 hidden sm:inline">UTF-8</span>
@@ -415,7 +440,7 @@ const CodeEditorBox: React.FC<CodeEditorBoxProps> = ({
               </div>
             </div>
             <div className="flex items-center space-x-2 sm:space-x-6">
-              <div className="flex items-center space-x-2 sm:space-x-4 sm:flex">
+              <div className="hidden sm:flex items-center sm:space-x-4">
                 <span className="text-gray-400">Spaces: 2</span>
                 <span className="text-gray-400">Tab Size: 2</span>
               </div>
