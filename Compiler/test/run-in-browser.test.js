@@ -17,12 +17,12 @@ function setup({ autoReady = true } = {}) {
     if (autoReady) queueMicrotask(() => queueMicrotask(() => queueMicrotask(() => worker.say({ type: 'ready' }))));
     return worker;
   });
-  const start = async (code = 'code') => {
+  const start = async (code = 'code', canType = true) => {
     const outputs = [];
     const ends = [];
-    const { stop } = runner.start(code, 'in', { onOutput: r => outputs.push(r), onEnd: r => ends.push(r) });
+    const { stop, sendInput } = runner.start(code, 'in', { canType, onOutput: r => outputs.push(r), onEnd: r => ends.push(r) });
     await vi.advanceTimersByTimeAsync(0);
-    return { stop, outputs, ends };
+    return { stop, sendInput, outputs, ends };
   };
   return { runner, workers, start };
 }
@@ -180,5 +180,107 @@ describe('running in the browser', () => {
     if (state === 'loading') workers[0].say({ type: 'ready' });
     await vi.advanceTimersByTimeAsync(0);
     expect(workers.map(w => w.isAlive)).toEqual([false]);
+  });
+});
+
+describe('input while a program runs', () => {
+  const NO_INPUT = 'Runtime error at line 2: input(x) has no input left to read';
+  async function waiting() {
+    const all = setup();
+    const run = await all.start();
+    const [worker] = all.workers;
+    worker.say({ type: 'output', text: 'x?\n' });
+    worker.say({ type: 'input', error: NO_INPUT, seconds: 0.25 });
+    return { ...all, ...run, worker };
+  }
+
+  test('says at once that it is needed, and echoes what is sent', async () => {
+    const { worker, outputs, ends, sendInput } = await waiting();
+    expect(outputs).toMatchObject([{ output: 'x?\n', error: '', seconds: null, typing: 'needed' }]);
+    sendInput('5 6');
+    expect(outputs.at(-1)).toMatchObject({ output: 'x?\n5 6\n', typing: 'sent' });
+    expect(worker.received.at(-1)).toEqual({ line: '5 6' });
+    worker.say({ type: 'output', text: 'got 5\n' });
+    worker.say({ type: 'end', error: '', seconds: 0.5 });
+    expect(ends).toEqual([{ output: 'x?\n5 6\ngot 5\n', error: '', seconds: 0.5, memoryKB: null }]);
+    expect(worker.isAlive).toBe(true);
+  });
+
+  test('is the usual error where nothing can be typed', async () => {
+    const { workers, start } = setup();
+    const { outputs, ends } = await start('code', false);
+    workers[0].say({ type: 'input', error: NO_INPUT, seconds: 0.25 });
+    expect(ends).toEqual([{ output: '', error: NO_INPUT, seconds: 0.25, memoryKB: null }]);
+    expect(outputs).toHaveLength(0);
+  });
+
+  test('only one line is sent each time it is needed', async () => {
+    const { worker, sendInput } = await waiting();
+    sendInput('');
+    sendInput('too early');
+    expect(worker.received.slice(1)).toEqual([{ line: '' }]);
+    worker.say({ type: 'input', error: NO_INPUT, seconds: 0 });
+    sendInput('b');
+    expect(worker.received.slice(1)).toEqual([{ line: '' }, { line: 'b' }]);
+  });
+
+  test('ending the input gives the usual error', async () => {
+    const { worker, ends, sendInput } = await waiting();
+    sendInput('', true);
+    expect(ends).toEqual([{ output: 'x?\n', error: NO_INPUT, seconds: 0.25, memoryKB: null }]);
+    expect(worker.received).toHaveLength(1);
+    expect(worker.isAlive).toBe(true);
+  });
+
+  test('text in the field is still sent when the input ends', async () => {
+    const { worker, outputs, ends, sendInput } = await waiting();
+    sendInput('7', true);
+    expect(worker.received.at(-1)).toEqual({ line: '7' });
+    expect(outputs.at(-1).typing).toBeUndefined();
+    expect(ends).toHaveLength(0);
+    worker.say({ type: 'input', error: NO_INPUT, seconds: 1 });
+    expect(ends).toMatchObject([{ output: 'x?\n7\n', error: NO_INPUT, seconds: 1 }]);
+  });
+
+  test('waiting does not count towards the time limit', async () => {
+    const { worker, ends, sendInput } = await waiting();
+    vi.advanceTimersByTime(3_600_000);
+    expect(ends).toHaveLength(0);
+    sendInput('1');
+    vi.advanceTimersByTime(59_999);
+    expect(ends).toHaveLength(0);
+    vi.advanceTimersByTime(1);
+    expect(ends).toMatchObject([{ error: expect.stringContaining('Stopped after 60 seconds') }]);
+    expect(worker.isAlive).toBe(false);
+  });
+
+  test('stop works while it waits, and keeps the worker', async () => {
+    const { runner, worker, workers, ends, stop, sendInput } = await waiting();
+    stop();
+    sendInput('late');
+    expect(ends).toMatchObject([{ output: 'x?\n', error: '', isStopped: true }]);
+    expect(worker.received).toHaveLength(1);
+    runner.start('two', '', { onOutput() {}, onEnd() {} });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(workers).toHaveLength(1);
+    expect(worker.received.at(-1)).toEqual({ code: 'two', stdin: '' });
+  });
+
+  test('stop after a line was sent ends the worker', async () => {
+    const { worker, ends, stop, sendInput } = await waiting();
+    sendInput('1');
+    stop();
+    expect(worker.isAlive).toBe(false);
+    expect(ends).toMatchObject([{ isStopped: true }]);
+  });
+
+  test('the echo starts on its own line after output that was cut', async () => {
+    const { worker, start } = await waiting();
+    const { outputs, sendInput } = await start();
+    worker.say({ type: 'output', text: 'cut he' });
+    worker.say({ type: 'cut' });
+    worker.say({ type: 'input', error: NO_INPUT, seconds: 0 });
+    sendInput('1');
+    expect(outputs.at(-1).output).toBe('cut he\n1\n');
   });
 });

@@ -96,6 +96,7 @@ This is the heart of the project - a from-scratch compiler built in JavaScript. 
 - `Compiler/src/visitor.js` - Generates C code from AST
 - `Compiler/src/llvm.js` - Generates LLVM IR from AST
 - `Compiler/src/wasm.js` - Generates WebAssembly from AST, using `wasm-binary.js` for the binary format
+- `Compiler/src/wasm-wat.js` - Prints that WebAssembly as text, for the Compiler panel
 - `Compiler/src/wasm-runtime.js` - Runs that WebAssembly, with number formatting and input in `wasm-number.js` and strings in `wasm-text.js`
 - `Compiler/src/frontend.js` - Everything before code generation, shared by all outputs
 - `Compiler/src/index.js` - Main compiler pipeline
@@ -307,6 +308,8 @@ LetNode
 - Number arrays live in linear memory and string arrays in a table. Arrays local to a function are on a stack, so every running call has its own
 - Printing, input, joining strings and run time errors are JavaScript functions in `wasm-runtime.js`
 
+**WebAssembly as text** (`Compiler/src/wasm-wat.js`): the WebAssembly tab shows the bytes of the module, decoded into the text format, and not a second translation of the program. The generator keeps names and source ranges beside the module, so they add nothing to what runs. The page makes this text only while the tab is open.
+
 Where WebAssembly differs from LLVM:
 - Browsers give a program less stack, so it can recurse about 5,000 to 8,000 calls deep in Chrome. With `lli` it is hundreds of thousands
 - Long strings are limited to 64 MB each, and to 512 MB of copying in one run. After that the program stops with "out of memory"
@@ -395,6 +398,19 @@ Z Studio generates C, LLVM IR and WebAssembly:
 3. `runWasm()` runs the module. Output is sent to the page while the program is still running.
 4. **Stop**, or 60 seconds, ends the worker, and with it the program.
 
+#### Input While a Program Runs
+
+WebAssembly can't wait for someone to type. The ways around that don't fit here: `SharedArrayBuffer` needs headers that would block the images and scripts we load from other sites, and not every browser can suspend WebAssembly (JSPI). Z-- has no random numbers and no clock, so the same input always gives the same output. `createSession()` in `wasm-runtime.js` uses that:
+
+1. When the input runs out, `runWasm()` stops the program and returns `needsInput`.
+2. The page shows a field at the end of the output. The time limit is off while it waits.
+3. The line is added to the input, and the same compiled module runs again from the start. Output that was already shown is left out.
+4. **End input** (Ctrl+D) shows the error the program would give without more input.
+
+The cost is that everything before the question runs again for every line. The time shown is that of the last run, which is the whole program without the waiting.
+
+A new feature that makes programs depend on time or chance would break this.
+
 ### When You Run Another Language
 
 The page sends the code to `POST /api/judge0/compile`. The Go server adds the API key, passes it to Judge0 and returns the result.
@@ -461,6 +477,7 @@ Z-Studio/
 │   │   ├── visitor.js              # C code generator
 │   │   ├── llvm.js                 # LLVM IR generator
 │   │   ├── wasm.js                 # WebAssembly generator
+│   │   ├── wasm-wat.js             # Shows WebAssembly as text
 │   │   └── wasm-runtime.js         # Runs WebAssembly programs
 │   ├── test/                       # Test files
 │   │   └── integration.test.js     # Integration tests

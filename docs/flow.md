@@ -20,9 +20,12 @@ Web worker in your browser
         |
         v
 WebAssembly runs, and output appears as it is printed
+        |
+        v
+If it needs more input than the box had, it waits for a line, then runs again with it
 ```
 
-The LLVM IR and C in the Compiler panel come from the same AST. To run the IR yourself, use the command line and `lli`.
+The LLVM IR and C in the Compiler panel come from the same AST, and the WebAssembly there is the module that runs, printed as text. To run the IR yourself, use the command line and `lli`.
 
 ---
 
@@ -487,6 +490,8 @@ Loops and conditions are nested blocks instead of labels, and `break` and `conti
 - `open(op)`, `close()` and `jump(block)` → start, end and leave a block
 - `condition(node)` → leaves 1 or 0 for `if`, loops, `&&` and `||`
 - `pushElement(node)` → checks an array index and leaves where the element is
+
+`emit` also notes which source the instructions come from. `compileToWat` in `Compiler/src/wasm-wat.js` uses that to print the finished module as text for the WebAssembly tab.
 
 ---
 

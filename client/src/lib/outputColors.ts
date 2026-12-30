@@ -13,7 +13,7 @@ export const COLORS = {
 
 type Rule = [color: keyof typeof COLORS, pattern: string];
 
-const RULES: Record<'ir' | 'c', Rule[]> = {
+const RULES: Record<'ir' | 'c' | 'wasm', Rule[]> = {
   ir: [
     ['string', 'c?"[^"]*"'],
     ['label', '^[\\w.]+:|label %[\\w.]+'],
@@ -29,6 +29,15 @@ const RULES: Record<'ir' | 'c', Rule[]> = {
     ['keyword', '\\b(?:if|else|while|for|break|continue|return|sizeof)\\b'],
     ['number', '\\b\\d[\\w.]*'],
     ['name', '[A-Za-z_]\\w*'],
+  ],
+  wasm: [
+    ['dim', ';;.*'],
+    ['string', '"(?:[^"\\\\]|\\\\.)*"'],
+    ['label', '\\$(?:block|loop)\\d+'],
+    ['name', '\\$[\\w.]+'],
+    ['type', '\\b(?:[if]\\d\\d|externref)\\b(?!\\.)'],
+    ['number', '-?\\b(?:inf|\\d[\\d.]*(?:e[+-]?\\d+)?)\\b'],
+    ['keyword', '\\b[a-z_][\\w.]*'],
   ],
 };
 

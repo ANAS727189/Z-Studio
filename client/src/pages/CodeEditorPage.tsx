@@ -24,7 +24,7 @@ const CodeEditorPage = () => {
   const [workspace, setWorkspace] = useState(initial.workspace);
   const [input, setInput] = useState(initial.input);
   const [settings, setSettings] = useState(initial.settings);
-  const { result, isRunning, run, stop, clear } = useRun();
+  const { result, isRunning, run, stop, sendInput, clear } = useRun({ canType: true });
   const [ranFile, setRanFile] = useState('');
   const [cursorTarget, setCursorTarget] = useState<CodeLocation | null>(null);
   const [panel, setPanel] = useState<Panel>('run');
@@ -157,12 +157,13 @@ const CodeEditorPage = () => {
         </div>
         <SidePanel panel={panel} onPanelChange={setPanel} hasCompiler={language === 'zmm'} stages={stages} editor={editor}>
           <div className="min-h-0 h-64 lg:h-auto">
-            <InputBox input={input} onChange={setInput} />
+            <InputBox input={input} onChange={setInput} canTypeLater={language === 'zmm'} />
           </div>
           <div className="min-h-0 h-64 lg:h-auto">
             <OutputBox
               result={result}
               isLoading={isRunning}
+              onInput={sendInput}
               onGoToError={files[ranFile]?.language === 'zmm' ? goToError : undefined}
             />
           </div>

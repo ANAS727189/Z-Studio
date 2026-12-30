@@ -1,19 +1,24 @@
 import type { RunResult } from './runCode';
 
-export interface ToWorker {
-  code: string;
-  stdin: string;
-}
+// Starts a program, or continues the one that is waiting with a line of input.
+export type ToWorker = { code: string; stdin: string } | { line: string };
 
 export type FromWorker =
   | { type: 'ready' }
   | { type: 'output'; text: string }
   | { type: 'cut' }
+  | { type: 'input'; error: string; seconds: number | null } // it needs a line. The rest is for when there is none
   | { type: 'end'; error: string; seconds: number | null };
 
-interface RunCallbacks {
-  onOutput: (soFar: RunResult) => void; // a few times a second at most
-  onEnd: (result: RunResult) => void; // exactly once, also when stopped
+export interface BrowserResult extends RunResult {
+  // Set once the program has asked for input that was not in the box, while it runs.
+  typing?: 'needed' | 'sent';
+}
+
+interface RunOptions {
+  canType?: boolean; // there is a place to type input. Otherwise running out of it is an error
+  onOutput: (soFar: BrowserResult) => void; // a few times a second at most, and when it waits for input
+  onEnd: (result: BrowserResult) => void; // exactly once, also when stopped
 }
 
 const TIME_LIMIT_MS = 60_000;
@@ -59,11 +64,13 @@ export function createBrowserRunner(create = createWorker) {
     return loading;
   };
 
-  const start = (code: string, stdin: string, { onOutput, onEnd }: RunCallbacks) => {
+  const start = (code: string, stdin: string, { canType = false, onOutput, onEnd }: RunOptions) => {
     stopCurrent();
-    const result: RunResult = { output: '', error: '', seconds: null, memoryKB: null };
+    const result: BrowserResult = { output: '', error: '', seconds: null, memoryKB: null };
     let worker: Worker | null = null;
     let hasEnded = false;
+    let isInputOver = !canType;
+    let withoutInput: Partial<RunResult> = {}; // how it ends if there is no more input
     let timeLimit = setTimeout(() => end({ error: NOT_LOADED }), LOAD_LIMIT_MS);
     let nextUpdate: ReturnType<typeof setTimeout> | undefined;
 
@@ -82,23 +89,37 @@ export function createBrowserRunner(create = createWorker) {
           if (!isDisposed) load();
         }
       }
-      onEnd({ ...result, ...outcome });
+      onEnd({ ...result, ...outcome, typing: undefined });
+    };
+
+    const updateNow = () => {
+      clearTimeout(nextUpdate);
+      nextUpdate = undefined;
+      onOutput({ ...result });
     };
 
     const update = () => {
-      nextUpdate ??= setTimeout(() => {
-        nextUpdate = undefined;
-        onOutput({ ...result });
-      }, UPDATE_MS);
+      nextUpdate ??= setTimeout(updateNow, UPDATE_MS);
+    };
+
+    const limitTime = () => {
+      timeLimit = setTimeout(() => end({ error: TIMED_OUT }), TIME_LIMIT_MS);
     };
 
     const begin = (loaded: Worker) => {
       if (hasEnded) return;
       clearTimeout(timeLimit);
-      timeLimit = setTimeout(() => end({ error: TIMED_OUT }), TIME_LIMIT_MS);
+      limitTime();
       worker = loaded;
       worker.onmessage = ({ data }: MessageEvent<FromWorker>) => {
         if (data.type === 'end') return end({ error: data.error, seconds: data.seconds }, true);
+        if (data.type === 'input') {
+          clearTimeout(timeLimit);
+          withoutInput = { error: data.error, seconds: data.seconds };
+          if (isInputOver) return end(withoutInput, true);
+          result.typing = 'needed';
+          return updateNow();
+        }
         if (data.type === 'output') result.output += data.text;
         if (data.type === 'cut') result.isCut = true;
         update();
@@ -112,9 +133,23 @@ export function createBrowserRunner(create = createWorker) {
 
     load().then(begin, () => end({ error: NOT_LOADED }));
 
-    const stop = () => end({ isStopped: true });
+    // Sends what was typed. isLast says that nothing will follow it.
+    const sendInput = (text: string, isLast = false) => {
+      if (hasEnded || result.typing !== 'needed') return;
+      isInputOver = isLast;
+      if (isLast && text === '') return end(withoutInput, true);
+      if (result.output && !result.output.endsWith('\n')) result.output += '\n'; // it was cut
+      result.output += `${text}\n`; // as a terminal does
+      result.typing = isLast ? undefined : 'sent';
+      limitTime();
+      worker!.postMessage({ line: text } satisfies ToWorker);
+      updateNow();
+    };
+
+    // While it waits for input nothing is running, so the worker can stay.
+    const stop = () => end({ isStopped: true }, result.typing === 'needed');
     stopCurrent = stop;
-    return { stop };
+    return { stop, sendInput };
   };
 
   const dispose = () => {

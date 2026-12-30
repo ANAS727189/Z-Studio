@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { ChevronDown, ChevronRight } from 'lucide-react';
 import type { AstNode, CompilerToken, LineSpan, SourceRange } from '@compiler/compile.js';
+import { compileToWat } from '@compiler/wasm-wat.js';
 import type { CompilerStages } from '../../hooks/useCompilerStages';
 import { useEditorLink, type CodeEditor } from '../../hooks/useEditorLink';
 import { astRows } from '../../lib/astRows';
@@ -14,6 +15,7 @@ const TABS = [
   { id: 'ast', label: 'AST' },
   { id: 'ir', label: 'LLVM IR' },
   { id: 'c', label: 'C' },
+  { id: 'wasm', label: 'WebAssembly' },
 ] as const;
 export type CompilerTab = (typeof TABS)[number]['id'];
 
@@ -41,18 +43,20 @@ function step(count: number, from: number, by: 1 | -1, isUsable: (index: number)
   return from;
 }
 
-// --- LLVM IR and C ----------------------------------------------------------
+// --- LLVM IR, C and WebAssembly ----------------------------------------------------------
 
 const LINE_HEIGHT = 20;
 const FOLD_LABELS = {
   ir: ['Runtime declarations', 'Runtime library'],
   c: ['Runtime library'],
+  wasm: ['Imports', 'Runtime library'],
 };
+const CODE_LABELS = { ir: 'LLVM IR', c: 'C code', wasm: 'WebAssembly' };
 
 type CodeRow = { fold: number } | { line: number };
 
 interface CodePaneProps extends PaneProps {
-  language: 'ir' | 'c';
+  language: keyof typeof CODE_LABELS;
   code: string;
   ast: AstNode;
   ranges: (SourceRange | null)[];
@@ -128,7 +132,7 @@ const CodePane = ({ language, code, ast, ranges, runtime, range, picked, onPick,
       scrollTo={current < 0 ? null : current}
       scrollKey={activeFold ?? range}
       role="listbox"
-      aria-label={language === 'ir' ? 'LLVM IR' : 'C code'}
+      aria-label={CODE_LABELS[language]}
       aria-activedescendant={current >= 0 ? `${language}-${current}` : undefined}
       onKeyDown={onKeyDown}
       className="h-full font-mono text-xs"
@@ -169,6 +173,13 @@ const CodePane = ({ language, code, ast, ranges, runtime, range, picked, onPick,
       }}
     </VirtualRows>
   );
+};
+
+// Made only while its tab is open, so typing is not slowed down otherwise.
+const WasmPane = ({ source, ...pane }: PaneProps & { source: string; ast: AstNode }) => {
+  const result = useMemo(() => compileToWat(source), [source]);
+  if (!result) return <p className="p-4 text-sm text-gray-400">This program is too deeply nested to show here.</p>;
+  return <CodePane language="wasm" code={result.wat} ranges={result.lines} runtime={result.runtime} {...pane} />;
 };
 
 // --- Syntax tree --------------------------------------------------------------
@@ -437,8 +448,8 @@ const CompilerView = ({ stages, editor, tab, onTabChange }: CompilerViewProps) =
           onTabChange(next);
           setPick(current => current && { ...current, item: null });
         }}
-        className="border-b border-[#1a1a24] bg-[#0f0f17] px-2"
-        tabClassName={active => `px-3 py-2.5 text-xs font-medium border-b-2 -mb-px ${active ? 'border-purple-500 text-gray-100' : 'border-transparent text-gray-400 hover:text-gray-200'}`}
+        className="overflow-x-auto overflow-y-hidden [scrollbar-width:none] border-b border-[#1a1a24] bg-[#0f0f17] px-2"
+        tabClassName={active => `shrink-0 px-2 xl:px-3 py-2.5 text-xs font-medium border-b-2 ${active ? 'border-purple-500 text-gray-100' : 'border-transparent text-gray-400 hover:text-gray-200'}`}
       />
       {shown && isStale && (
         <p role="status" className="px-3 py-1.5 text-xs text-amber-300 border-b border-[#1a1a24]">
@@ -457,6 +468,7 @@ const CompilerView = ({ stages, editor, tab, onTabChange }: CompilerViewProps) =
         {shown && tab === 'c' && (
           <CodePane key="c" language="c" code={shown.c!} ast={shown.ast!} ranges={shown.cLines!} runtime={shown.cRuntime!} {...pane} />
         )}
+        {shown && tab === 'wasm' && <WasmPane source={shown.source} ast={shown.ast!} {...pane} />}
         {!shown && problem && (
           <p className="p-4 text-sm text-gray-400">
             Nothing to show until the program compiles.
