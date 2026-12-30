@@ -178,7 +178,7 @@ Z-- Source Code
 **File:** `Compiler/src/lexer.js`
 
 Key features:
-- Recognizes keywords: `start`, `end`, `let`, `print`, `input`, `if`, `else`, `while`, `for`, `break`, `fun`, `arg`, `return`
+- Recognizes keywords: `start`, `end`, `let`, `print`, `input`, `if`, `else`, `while`, `for`, `break`, `continue`, `fun`, `arg`, `return`
 - Recognizes operators: `+`, `-`, `*`, `/`, `%`, `==`, `!=`, `<`, `>`, `<=`, `>=`, `&&`, `||`, `&`, `|`, `^`, `++`, `--`
 - Recognizes literals: numbers (42, 3.14), strings ("hello"), booleans (true, false)
 - Recognizes numeric bases: decimal (42), hex (0x2A), binary (0b1010), octal (0o52)
@@ -469,10 +469,10 @@ Z-Studio/
 │   └── package.json                # Dependencies
 │
 ├── docs/                            # Documentation
-│   ├── architecture.png            # Architecture diagram
-│   ├── compiler-architecture.png   # Compiler diagram
-│   ├── lang.doc                    # Language specification
-│   └── README.md                   # (This file)
+│   ├── architecture.md             # (This file)
+│   ├── flow.md                     # What happens to a program, step by step
+│   ├── zmm-lang.md                 # Language reference
+│   └── *.png                       # Diagrams
 │
 ├── docker-compose.yml              # Docker orchestration
 ├── Readme.md                       # Project README

@@ -1,5 +1,5 @@
 import { useEffect, useState, useCallback, type ReactNode } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { AlertCircle, RefreshCcw, Settings, User, Copy, RotateCcw, Grid3x3, WrapText, FileText, Type, Palette, ChevronDown, CheckCircle2 } from 'lucide-react';
 import { Button } from '../ui/button';
 
@@ -84,6 +84,7 @@ const Navbar = ({
           <div className="flex items-center space-x-3">
             <button 
               onClick={() => navigate('/')}
+              aria-label="Z Studio Code Editor, home page"
               className="flex items-center space-x-2 hover:bg-[#1a1a24] px-3 py-2 rounded-lg transition-colors duration-200 group"
             >
               <div className="relative">
@@ -121,9 +122,12 @@ const Navbar = ({
             </button>
           </div>
           <div>
-            <span 
-            className='text-gray-300 hover:text-white transition-colors duration-200 cursor-pointer'
-            onClick={() => navigate('/docs')}>Docs</span>
+            <Link
+              to="/docs"
+              className="text-gray-300 hover:text-white transition-colors duration-200 rounded-sm focus-visible:outline-2 focus-visible:outline-purple-400"
+            >
+              Docs
+            </Link>
           </div>
         </div>
         <div className="flex items-center space-x-2">
@@ -136,6 +140,8 @@ const Navbar = ({
             <button 
               className="p-2 text-gray-400 hover:text-white hover:bg-[#1a1a24] rounded-lg transition-colors"
               onClick={() => setIsSettingsOpen(!isSettingsOpen)}
+              aria-label="Settings"
+              aria-expanded={isSettingsOpen}
             >
               <Settings className="w-4 h-4 cursor-pointer" />
             </button>
@@ -213,6 +219,7 @@ const Navbar = ({
                         variant="ghost"
                         size="sm"
                         onClick={() => setFontSize(Math.max(10, fontSize - 1))}
+                        aria-label="Smaller font"
                         className="h-6 w-6 p-0 text-xs text-gray-400 hover:text-gray-200 hover:bg-[#3a3a44]"
                       >
                         -
@@ -222,6 +229,7 @@ const Navbar = ({
                         variant="ghost"
                         size="sm"
                         onClick={() => setFontSize(Math.min(24, fontSize + 1))}
+                        aria-label="Larger font"
                         className="h-6 w-6 p-0 text-xs text-gray-400 hover:text-gray-200 hover:bg-[#3a3a44]"
                       >
                         +
@@ -355,6 +363,7 @@ const Navbar = ({
                             variant="ghost"
                             size="sm"
                             onClick={() => setFontSize(Math.max(10, fontSize - 1))}
+                            aria-label="Smaller font"
                             className="h-6 w-6 p-0 text-xs text-gray-400 hover:text-gray-200 hover:bg-[#3a3a44]"
                           >
                             -
@@ -364,6 +373,7 @@ const Navbar = ({
                             variant="ghost"
                             size="sm"
                             onClick={() => setFontSize(Math.min(24, fontSize + 1))}
+                            aria-label="Larger font"
                             className="h-6 w-6 p-0 text-xs text-gray-400 hover:text-gray-200 hover:bg-[#3a3a44]"
                           >
                             +

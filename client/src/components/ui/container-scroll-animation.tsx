@@ -1,5 +1,5 @@
 import React, { useRef, useState, useEffect } from "react";
-import { useScroll, useTransform, motion} from "motion/react";
+import { useScroll, useTransform, motion, type MotionValue } from "motion/react";
 
 interface ContainerScrollProps {
   titleComponent: React.ReactNode;
@@ -56,7 +56,7 @@ export const ContainerScroll = ({
 };
 
 interface HeaderProps {
-  translate: any;
+  translate: MotionValue<number>;
   titleComponent: React.ReactNode;
 }
 
@@ -74,9 +74,9 @@ const Header = ({ translate, titleComponent }: HeaderProps) => {
 };
 
 interface CardProps {
-  rotate: any;
-  scale: any;
-  translate: any;
+  rotate: MotionValue<number>;
+  scale: MotionValue<number>;
+  translate: MotionValue<number>;
   children: React.ReactNode;
 }
 

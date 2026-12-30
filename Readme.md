@@ -1,7 +1,6 @@
 # Z Studio
 
 [![Release Version](https://img.shields.io/badge/v-1.0.0-blue.svg)](https://github.com/ANAS727189/Z-Studio/releases)
-[![License](https://img.shields.io/badge/license-MIT-green.svg)](./LICENSE)
 
 **Z Studio** is a full-stack development ecosystem for the **Z--** programming language designed to deliver a seamless authoring, compilation, and execution experience. Whether you're writing language tutorials, building algorithms, or exploring new language features, Z Studio brings compiler theory and modern web-IDE convenience together in one unified platform.
 
@@ -39,7 +38,7 @@
 
 
 **Modern Web-Based Editor**
-* Real-time syntax highlighting for Z-- and popular languages (C++, Java, Python, JavaScript, Go, Rust).
+* Real-time syntax highlighting for Z-- and popular languages (C, C++, Java, Python, JavaScript, Go, Rust).
 * Runs Z-- in your browser, in a web worker. Your code is not sent to a server.
 * Shows output while the program runs, with a Stop button. Programs are stopped after 60 seconds, and output is cut at 1 MB.
 * `input()` reads from the Standard Input box, filled in before you press Run.
@@ -51,12 +50,12 @@
 **Server Backend** (the editor needs it only for languages other than Z--)
 * Go-powered API routes:
 * `/api/zlang/compile` ➔ compiles and runs Z-- with LLVM, for other clients.
-* `/api/judge0/compile` ➔ proxies to Judge0 for multi-language compilation (C++, Java, Python, Go etc.).
+* `/api/judge0/compile` ➔ proxies to Judge0 for multi-language compilation (C, C++, Java, Python, JavaScript, Go and Rust).
 * Rate limiting, and limits of 10 seconds, 512 MB of memory and 1 MB of output on every Z-- program it runs.
 
 
 **Multi-Language Support** via Judge0
-* Easily run, test, and share code in C, C++, Java, Python, JavaScript, Go, Rust, and more.
+* Easily run, test, and share code in C, C++, Java, Python, JavaScript, Go and Rust.
 
 
 
@@ -69,7 +68,7 @@ Z-studio/
 ├── client/      # React + Tailwind web IDE
 ├── server/      # Go backend API routes
 ├── Compiler/    # Z-- compiler modules (lexer, parser, AST, codegen)
-└── docs/        # Documentation site with architecture diagrams
+└── docs/        # Language reference, architecture notes and diagrams
 
 ```
 
@@ -110,6 +109,17 @@ cd client && npm run dev
 ```bash
 cd server && go run ./src/main.go
 ```
+
+The other languages run on [Judge0](https://judge0.com), so the server needs to know which Judge0 to use. Set these in
+`server/.env` or in the environment. Z-- needs none of them.
+
+| Variable | Value |
+|----------|-------|
+| `JUDGE0_BASE_URI` | Address of the Judge0 API, starting with `https://` or `http://`. Always needed |
+| `RAPID_API_KEY` | Your RapidAPI key. Only for Judge0 on RapidAPI |
+| `RAPID_API_URI` | The RapidAPI host name, without `https://`. Only for Judge0 on RapidAPI |
+
+Without `JUDGE0_BASE_URI`, running one of these languages says that it is not set up on this server.
 
 Open `http://localhost:5173` to start coding in Z--!
 

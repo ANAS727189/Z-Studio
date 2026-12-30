@@ -67,9 +67,8 @@ const CodeEditorPage = () => {
   };
 
   const handleRenameFile = (from: string, to: string) => {
-    const renamed = renameFile(workspace, from, to);
-    if (from === ranFile && renamed !== workspace) setRanFile(to.trim());
-    setWorkspace(renamed);
+    if (from === ranFile && renameFile(workspace, from, to) !== workspace) setRanFile(to.trim());
+    setWorkspace(w => renameFile(w, from, to)); // the click that ended the rename may have changed it already
   };
 
   const goToError = (location: CodeLocation) => {
