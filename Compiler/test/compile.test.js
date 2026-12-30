@@ -24,7 +24,7 @@ describe('compile', () => {
   });
 
   test('only depends on files that work in a browser', () => {
-    for (const file of ['compile', 'lexer', 'token', 'parser', 'ast', 'analyzer', 'visitor', 'llvm']) {
+    for (const file of ['compile', 'lexer', 'token', 'parser', 'range', 'suggest', 'ast', 'analyzer', 'visitor', 'llvm']) {
       const source = fs.readFileSync(new URL(`../src/${file}.js`, import.meta.url), 'utf8');
       expect(source).not.toMatch(/from ['"](?!\.\/)/);
       expect(source).not.toMatch(/\bprocess\./);

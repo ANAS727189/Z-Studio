@@ -4,6 +4,7 @@ import {
   PrefixOpNode, PostfixOpNode, ReturnNode, BinOpNode, UnaryOpNode, NumberNode, StringNode, BooleanNode,
   VarNode, ExpressionStatementNode
 } from './ast.js';
+import { closest } from './suggest.js';
 import { TokenType } from './token.js';
 
 // Types are { kind: 'double' }, { kind: 'string' } or { kind: 'array', size, elem }.
@@ -12,6 +13,9 @@ export const STRING = { kind: 'string' };
 
 const DESCRIBE = { double: 'a number', string: 'a string', array: 'an array' };
 const describe = type => DESCRIBE[type.kind];
+
+// Words that start a statement and read as a variable when misspelled.
+const STATEMENT_WORDS = ['print', 'input', 'let', 'return', 'break', 'continue'];
 
 const COMPARISONS = new Set([
   TokenType.EQEQ, TokenType.NOTEQ, TokenType.LT, TokenType.GT, TokenType.LTEQ, TokenType.GTEQ
@@ -105,6 +109,16 @@ export class Analyzer {
 
   lookup(name, fn) {
     return fn?.locals.get(name) || this.globals.get(name) || null;
+  }
+
+  reportUndefinedVariable(name, fn, words = []) {
+    const names = [...(fn?.locals.keys() ?? []), ...this.globals.keys(), ...words];
+    this.reportUndefined('variable', name, names);
+  }
+
+  reportUndefined(what, name, names) {
+    const match = closest(name, names);
+    this.report(`Undefined ${what}: ${name}${match ? `. Did you mean ${match}?` : ''}`);
   }
 
   // --- Type inference ------------------------------------------------------
@@ -202,6 +216,8 @@ export class Analyzer {
       if (result.kind !== elem.kind) {
         this.report(`${node.name} holds ${elem.kind === 'string' ? 'strings' : 'numbers'}, so an element can't be set to ${describe(result)}`);
       }
+    } else if (node.expr instanceof VarNode && node instanceof ExpressionStatementNode && !this.lookup(node.expr.name, fn)) {
+      this.reportUndefinedVariable(node.expr.name, fn, STATEMENT_WORDS);
     } else if (node instanceof PrintNode || node instanceof ExpressionStatementNode) {
       this.check(node.expr, fn);
     } else if (node instanceof InputNode) {
@@ -290,7 +306,7 @@ export class Analyzer {
     if (index && index.kind !== 'double') this.report(`An array index must be a number, not ${describe(index)}`);
     const variable = this.lookup(node.name, fn);
     if (!variable) {
-      this.report(`Undefined variable: ${node.name}`);
+      this.reportUndefinedVariable(node.name, fn);
       return null;
     }
     if (variable.type.kind !== 'array') {
@@ -320,7 +336,7 @@ export class Analyzer {
     if (node instanceof VarNode) {
       const variable = this.lookup(node.name, fn);
       if (!variable) {
-        this.report(`Undefined variable: ${node.name}`);
+        this.reportUndefinedVariable(node.name, fn);
         return null;
       }
       if (variable.type.kind === 'array') {
@@ -343,7 +359,7 @@ export class Analyzer {
     if (node instanceof UnaryOpNode) {
       const type = this.check(node.expr, fn);
       if (type && type.kind !== 'double') {
-        this.report(`'${node.op.tokenText}' needs a number, got ${describe(type)}`);
+        this.report(`${node.op.tokenText} needs a number, got ${describe(type)}`);
         return null;
       }
       return type;
@@ -368,7 +384,7 @@ export class Analyzer {
     const args = node.args.map(arg => this.check(arg, fn));
     const callee = this.functions.get(node.name);
     if (!callee) {
-      this.report(`Undefined function: ${node.name}`);
+      this.reportUndefined('function', node.name, [...this.functions.keys(), 'print', 'input']);
       return null;
     }
     if (args.length !== callee.params.length) {
@@ -379,7 +395,7 @@ export class Analyzer {
     args.forEach((type, i) => {
       const param = callee.params[i];
       if (type && type.kind !== param.type.kind) {
-        this.report(`${node.name} takes ${describe(param.type)} for ${param.name} elsewhere, so it can't take ${describe(type)} here`);
+        this.report(`${node.name} takes ${describe(param.type)} for ${param.name} elsewhere, so it can't take ${describe(type)} here`, node.args[i].loc);
       }
     });
     return callee.returnType;
@@ -392,9 +408,9 @@ export class Analyzer {
     if (strings === 0) return NUMBER;
     if (COMPARISONS.has(op.tokenKind)) {
       if (strings === 2) return NUMBER;
-      this.report(`'${op.tokenText}' can't compare a string with a number`, loc);
+      this.report(`${op.tokenText} can't compare a string with a number`, loc);
     } else {
-      this.report(`'${op.tokenText}' needs numbers, got a string`, loc);
+      this.report(`${op.tokenText} needs numbers, got a string`, loc);
     }
     return null;
   }

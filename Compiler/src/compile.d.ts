@@ -8,6 +8,9 @@ export interface CompilerToken {
 export interface Diagnostic {
   line: number;
   column: number;
+  // What to underline. endColumn is exclusive, as in Monaco.
+  startColumn: number;
+  endColumn: number;
   message: string;
 }
 

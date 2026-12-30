@@ -17,6 +17,17 @@ function locate(node, token) {
   return node;
 }
 
+const SYMBOLS = {
+  [TokenType.EQ]: "=",
+  [TokenType.COMMA]: ",",
+  [TokenType.LPAREN]: "(",
+  [TokenType.RPAREN]: ")",
+  [TokenType.LBRACE]: "{",
+  [TokenType.RBRACE]: "}",
+  [TokenType.LBRACKET]: "[",
+  [TokenType.RBRACKET]: "]",
+};
+
 class Parser {
   constructor(lexer) {
     this.currToken = null; // Current token
@@ -26,31 +37,51 @@ class Parser {
     this.diagnostics = []; // the same errors as { line, column, message }
     this.symbols = new Set();
     this.functions = new Set();
-    this.last_pos = [1, 0]; // [line, column]
+    this.last_pos = [1, 1]; // [line, column] of the last token that is not a newline
     this.nextToken(); //for curr token
     this.nextToken(); // for peek token
   }
-  reportError(message, token = null, suggestion = null) {
+  // Reports at the current token, or at the last one before the end of the program.
+  reportError(message) {
+    const token = this.currToken;
     const [line, column] =
       token && token.tokenKind !== TokenType.EOF
         ? [token.line, token.column]
         : this.last_pos;
-    const error = `Parsing error at line ${line}, column ${column}: ${message}${
-      suggestion ? ` [Suggestion: ${suggestion}]` : ""
-    }`;
-    const diagnostic = { line, column, message: suggestion ? `${message}. ${suggestion}` : message };
-    const last = this.lastError;
-    if (last && last.line === line) {
-      // Same spot: the later message is the more specific one. Same line: fallout from the first.
-      if (last.column === column) {
-        this.errors[this.errors.length - 1] = error;
-        this.diagnostics[this.diagnostics.length - 1] = diagnostic;
-      }
-      return;
+    if (this.diagnostics.at(-1)?.line === line) return; // fallout from the first error on the line
+    this.errors.push(`Parsing error at line ${line}, column ${column}: ${message}`);
+    this.diagnostics.push({ line, column, message });
+  }
+
+  // Names the current token the way the reader sees it.
+  describeToken() {
+    const { tokenKind, tokenText } = this.currToken;
+    if (tokenKind === TokenType.EOF) return "the end of the program";
+    if (tokenText === "\n") return "the end of the line";
+    const text = tokenText.length > 24 ? `${tokenText.slice(0, 20)}…` : tokenText;
+    return tokenKind === TokenType.STRING ? `"${text}"` : text;
+  }
+
+  // Reports a block that ran into the end of the program. opener is its first token.
+  unclosedBlock(word, opener) {
+    if (!this.checkToken(TokenType.EOF) && !this.checkToken(TokenType.END)) return false;
+    this.reportError(`Expected } to close the ${word} on line ${opener.line}`);
+    return true;
+  }
+
+  // Like match(IDENT), but says what the name is for.
+  matchName(what) {
+    if (this.checkToken(TokenType.IDENT)) {
+      this.nextToken();
+      return true;
     }
-    this.lastError = { line, column };
-    this.errors.push(error);
-    this.diagnostics.push(diagnostic);
+    const { tokenKind, tokenText } = this.currToken;
+    if (tokenKind === TokenType.BOOLEAN || Token.checkIfKeyword(tokenText) === tokenKind) {
+      this.reportError(`${tokenText} is a keyword, so it can't be used as a name`);
+    } else {
+      this.reportError(`Expected ${what} before ${this.describeToken()}`);
+    }
+    return false;
   }
 
   // The operator token behind "+=" and friends, or null when the current token is not one.
@@ -79,12 +110,7 @@ class Parser {
 
   match(tokenKind) {
     if (!this.checkToken(tokenKind)) {
-      const wantName = Token.getTokenTypeName(tokenKind);
-      const gotName = this.currToken
-        ? Token.getTokenTypeName(this.currToken.tokenKind)
-        : "EOF";
-      this.reportError(`Expected ${wantName}, got ${gotName}`, this.currToken);
-
+      this.reportError(`Expected ${SYMBOLS[tokenKind]} before ${this.describeToken()}`);
       return false;
     }
     this.nextToken();
@@ -94,7 +120,7 @@ class Parser {
   nextToken() {
     this.currToken = this.peekToken;
     this.peekToken = this.lexer.getToken();
-    if (this.currToken && this.currToken.tokenKind !== TokenType.EOF) {
+    if (this.currToken && ![TokenType.EOF, TokenType.NEWLINE].includes(this.currToken.tokenKind)) {
       this.last_pos = [this.currToken.line, this.currToken.column];
     }
   }
@@ -135,13 +161,12 @@ class Parser {
   }
 
   parseProgram() {
-    if (!this.match(TokenType.START)) {
-      this.reportError(
-        "Program must begin with start keyword.",
-        this.currToken
-      );
+    this.nl(); // comments and blank lines may come first
+    if (!this.checkToken(TokenType.START)) {
+      this.reportError("Program must begin with start");
       return null;
     }
+    this.nextToken();
     this.nl();
     const statements = [];
     while (
@@ -152,13 +177,14 @@ class Parser {
       if (stmt) statements.push(stmt);
       this.nl();
     }
-    if (!this.match(TokenType.END)) {
-      this.reportError("Program must end with end keyword.", this.currToken);
+    if (!this.checkToken(TokenType.END)) {
+      this.reportError("Program must end with end");
       return null;
     }
+    this.nextToken();
     this.nl();
     if (!this.checkToken(TokenType.EOF)) {
-      this.reportError("Unexpected code after end", this.currToken, "Move it before end");
+      this.reportError("Unexpected code after end. Move it before end");
     }
     return new ast.ProgramNode(statements);
   }
@@ -169,6 +195,7 @@ class Parser {
   }
 
   parseStatement() {
+    let opener = this.currToken; // what an unclosed block is blamed on
     if (this.checkToken(TokenType.ERROR)) {
       this.nextToken();
       return null;
@@ -204,7 +231,7 @@ class Parser {
       const isElement = target instanceof ast.ArrayAccessNode;
       if (op || (isElement && this.checkToken(TokenType.EQ))) {
         if (!isElement && !(target instanceof ast.VarNode)) {
-          this.reportError(`${op.tokenText}= needs a variable on its left`, this.currToken, "Assign to a variable or array element");
+          this.reportError(`${op.tokenText}= needs a variable or array element on its left`);
           this.recover();
           return null;
         }
@@ -222,7 +249,7 @@ if (this.checkToken(TokenType.LET)) {
   this.nextToken();
   const var_name = this.currToken ? this.currToken.tokenText : "";
   this.symbols.add(var_name);
-  if (!this.match(TokenType.IDENT)) return null;
+  if (!this.matchName("a variable name")) return null;
   if (this.checkToken(TokenType.EQ)) {
     this.nextToken();
     const expr = this.expression();
@@ -243,36 +270,16 @@ if (this.checkToken(TokenType.LET)) {
     if (this.checkToken(TokenType.INPUT)) {
       this.nextToken();
       if (!this.checkToken(TokenType.LPAREN)) {
-        this.reportError(
-          "Expected LPAREN in input statement - input requires parentheses",
-          this.currToken,
-          "Add '(' after input"
-        );
+        this.reportError("input requires parentheses, like input(a)");
         this.recover();
         return null;
       }
       this.nextToken();
-      if (!this.checkToken(TokenType.IDENT)) {
-        this.reportError(
-          "Expected identifier in input statement",
-          this.currToken,
-          "Add a valid variable name"
-        );
-        this.recover();
-        return null;
-      }
       const name = this.currToken.tokenText;
-      this.nextToken();
-      if (!this.checkToken(TokenType.RPAREN)) {
-        this.reportError(
-          "Input statement requires parentheses",
-          this.currToken,
-          "Add ')' after identifier"
-        );
+      if (!this.matchName("a variable name") || !this.match(TokenType.RPAREN)) {
         this.recover();
         return null;
       }
-      this.nextToken();
       return new ast.InputNode(name);
     }
     if (this.checkToken(TokenType.IF)) {
@@ -286,10 +293,7 @@ if (this.checkToken(TokenType.LET)) {
       this.nl();
       const then_block = [];
       while (!this.checkToken(TokenType.RBRACE)) {
-        if (this.checkToken(TokenType.EOF)) {
-          this.reportError("EOF before }", null, "Close IF block with }");
-          return null;
-        }
+        if (this.unclosedBlock("if", opener)) return null;
         const stmt = this.statement();
         if (stmt) then_block.push(stmt);
         this.nl();
@@ -298,6 +302,7 @@ if (this.checkToken(TokenType.LET)) {
       let else_block = null;
       this.nl(); // else may start on its own line
       if (this.checkToken(TokenType.ELSE)) {
+        opener = this.currToken;
         this.nextToken();
         if (this.checkToken(TokenType.IF)) {
           const elseIfNode = this.statement();
@@ -307,10 +312,7 @@ if (this.checkToken(TokenType.LET)) {
         this.nl();
         else_block = [];
         while (!this.checkToken(TokenType.RBRACE)) {
-          if (this.checkToken(TokenType.EOF)) {
-            this.reportError("EOF before }", null, "Close ELSE block with }");
-            return null;
-          }
+          if (this.unclosedBlock("else", opener)) return null;
           const stmt = this.statement();
           if (stmt) else_block.push(stmt);
           this.nl();
@@ -330,10 +332,7 @@ if (this.checkToken(TokenType.LET)) {
       this.nl();
       const body = [];
       while (!this.checkToken(TokenType.RBRACE)) {
-        if (this.checkToken(TokenType.EOF)) {
-          this.reportError("EOF before }", null, "Close WHILE block with }");
-          return null;
-        }
+        if (this.unclosedBlock("while", opener)) return null;
         const stmt = this.statement();
         if (stmt) body.push(stmt);
         this.nl();
@@ -350,7 +349,7 @@ if (this.checkToken(TokenType.FOR)) {
     this.nextToken();
     const varName = this.currToken ? this.currToken.tokenText : "";
     this.symbols.add(varName);
-    if (!this.match(TokenType.IDENT)) return null;
+    if (!this.matchName("a variable name")) return null;
     if (!this.match(TokenType.EQ)) return null;
     const expr = this.expression();
     if (!expr) return null;
@@ -363,7 +362,7 @@ if (this.checkToken(TokenType.FOR)) {
     if (!expr) return null;
     init = new ast.AssignmentNode(varName, expr);
   } else {
-    this.reportError("Expected variable declaration or assignment in for loop", this.currToken);
+    this.reportError("Expected a loop variable, like i = 0");
     return null;
   }
   
@@ -393,11 +392,11 @@ if (this.checkToken(TokenType.FOR)) {
       if (!expr) return null;
       increment = new ast.AssignmentNode(varName, new ast.BinOpNode(new ast.VarNode(varName), op, expr));
     } else {
-      this.reportError("Expected assignment or increment/decrement in for loop", this.currToken);
+      this.reportError("Expected a step, like i++ or i += 2");
       return null;
     }
   } else {
-    this.reportError("Expected variable in for loop increment", this.currToken);
+    this.reportError("Expected a step, like i++ or i += 2");
     return null;
   }
   
@@ -405,10 +404,7 @@ if (this.checkToken(TokenType.FOR)) {
   this.nl();
   const body = [];
   while (!this.checkToken(TokenType.RBRACE)) {
-    if (this.checkToken(TokenType.EOF)) {
-      this.reportError("EOF before }", null, "Close FOR block with }");
-      return null;
-    }
+    if (this.unclosedBlock("for", opener)) return null;
     const stmt = this.statement();
     if (stmt) body.push(stmt);
     this.nl();
@@ -428,21 +424,14 @@ if (this.checkToken(TokenType.FOR)) {
       this.nextToken();
       const name = this.currToken ? this.currToken.tokenText : "";
       this.functions.add(name);
-      if (!this.match(TokenType.IDENT)) {
-        this.reportError(
-          "Expected function name",
-          this.currToken,
-          "Use a valid identifier"
-        );
+      if (!this.matchName("a function name")) {
         this.recover();
         return null;
       }
+      if (this.checkToken(TokenType.LPAREN)) {
+        this.reportError("Expected { before (. Parameters go inside, like arg = (a, b)");
+      }
       if (!this.match(TokenType.LBRACE)) {
-        this.reportError(
-          "Expected { after function name",
-          this.currToken,
-          "Open function with {"
-        );
         this.recover();
         return null;
       }
@@ -451,38 +440,22 @@ if (this.checkToken(TokenType.FOR)) {
       if (this.checkToken(TokenType.ARG)) {
         this.nextToken();
         if (!this.match(TokenType.EQ)) {
-          this.reportError(
-            "Expected = after arg",
-            this.currToken,
-            "Add = before (params)"
-          );
           this.recover();
           return null;
         }
         if (!this.match(TokenType.LPAREN)) {
-          this.reportError(
-            "Expected ( for parameters",
-            this.currToken,
-            "Add ( before parameter list"
-          );
           this.recover();
           return null;
         }
         if (!this.checkToken(TokenType.RPAREN)) {
           do {
-            if (!this.checkToken(TokenType.IDENT)) {
-              this.reportError(
-                "Expected parameter name",
-                this.currToken,
-                "Use a valid identifier"
-              );
+            const param = this.currToken.tokenText;
+            if (!this.matchName("a parameter name")) {
               this.recover();
               return null;
             }
-            const param = this.currToken.tokenText;
             this.symbols.add(param);
             params.push(param);
-            this.nextToken();
             if (this.checkToken(TokenType.COMMA)) {
               this.nextToken();
             } else {
@@ -491,46 +464,33 @@ if (this.checkToken(TokenType.FOR)) {
           } while (true);
         }
         if (!this.match(TokenType.RPAREN)) {
-          this.reportError(
-            "Expected ) after parameters",
-            this.currToken,
-            "Close parameter list with )"
-          );
           this.recover();
           return null;
         }
       }
       this.nl();
       const body = [];
-      while (
-        !this.checkToken(TokenType.RBRACE) &&
-        !this.checkToken(TokenType.EOF)
-      ) {
+      while (!this.checkToken(TokenType.RBRACE)) {
+        if (this.unclosedBlock("function", opener)) return null;
         const stmt = this.statement();
         if (stmt) body.push(stmt);
         this.nl();
       }
-      if (!this.match(TokenType.RBRACE)) {
-        this.reportError(
-          "Expected } to close function",
-          this.currToken,
-          "Close function block with }"
-        );
-        this.recover();
-        return null;
-      }
+      this.match(TokenType.RBRACE);
       return new ast.FunctionNode(name, params, body);
     }
     if (this.checkToken(TokenType.RETURN)) {
       return this.return_statement();
     }
-    this.reportError(
-      `Invalid statement at ${
-        this.currToken ? this.currToken.tokenText : "None"
-      }`,
-      this.currToken,
-      "Check for valid keywords (e.g., let, print, if)"
-    );
+    // After a broken block header its }, else and arg are left over, and not mistakes themselves.
+    const leftover = [TokenType.RBRACE, TokenType.ELSE, TokenType.ARG].includes(this.currToken.tokenKind);
+    if (!leftover || this.errors.length === 0) {
+      this.reportError(
+        this.checkToken(TokenType.ELSE) ? "else needs an if before it"
+          : this.checkToken(TokenType.ARG) ? "arg must be the first line of a function"
+          : `Unexpected ${this.describeToken()}`
+      );
+    }
     this.recover();
     return null;
   }
@@ -546,15 +506,7 @@ if (this.checkToken(TokenType.FOR)) {
     }
 
     const expr = this.expression();
-    if (!expr) {
-      this.reportError(
-        "Expected expression after return",
-        this.currToken,
-        "Provide a valid expression"
-      );
-      return new ast.ReturnNode(new ast.NumberNode(0)); // Return default instead of null
-    }
-
+    if (!expr) return null;
     return new ast.ReturnNode(expr);
   }
   isComparisonOperator() {
@@ -736,11 +688,6 @@ if (this.checkToken(TokenType.FOR)) {
           do {
             const arg = this.expression();
             if (!arg) {
-              this.reportError(
-                "Expected argument expression",
-                this.currToken,
-                "Provide a valid expression"
-              );
               this.recover();
               return null;
             }
@@ -754,11 +701,6 @@ if (this.checkToken(TokenType.FOR)) {
           } while (true);
         }
         if (!this.match(TokenType.RPAREN)) {
-          this.reportError(
-            "Expected ) after arguments",
-            this.currToken,
-            "Close argument list with )"
-          );
           this.recover();
           return null;
         }
@@ -769,11 +711,6 @@ if (this.checkToken(TokenType.FOR)) {
         const index = this.expression();
         if (!index) return null;
         if (!this.match(TokenType.RBRACKET)) {
-          this.reportError(
-            "Expected ] after array index",
-            this.currToken,
-            "Close array access with ]"
-          );
           return null;
         }
         node = new ast.ArrayAccessNode(name, index);
@@ -787,11 +724,6 @@ if (this.checkToken(TokenType.FOR)) {
         do {
           const element = this.expression();
           if (!element) {
-            this.reportError(
-              "Expected array element expression",
-              this.currToken,
-              "Use numbers, variables, or expressions inside arrays"
-            );
             return null;
           }
           elements.push(element);
@@ -803,11 +735,6 @@ if (this.checkToken(TokenType.FOR)) {
         } while (true);
       }
       if (!this.match(TokenType.RBRACKET)) {
-        this.reportError(
-          "Expected ] after array literal",
-          this.currToken,
-          "Close array literal with ]"
-        );
         return null;
       }
       node = new ast.ArrayLiteralNode(elements);
@@ -816,20 +743,13 @@ if (this.checkToken(TokenType.FOR)) {
       node = this.expression();
       if (!node) return null;
       if (!this.match(TokenType.RPAREN)) {
-        this.reportError(
-          "Expected ) after expression",
-          this.currToken,
-          "Close expression with )"
-        );
         return null;
       }
     } else {
-      this.reportError(
-        `Unexpected token ${this.currToken?.tokenText || "None"}`,
-        this.currToken,
-        "Expected number, string, boolean, or identifier"
-      );
-      this.nextToken();
+      this.reportError(`Expected a value before ${this.describeToken()}`);
+      // These end the statement or block around the missing value, so leave them for it.
+      const ends = [TokenType.NEWLINE, TokenType.RBRACE, TokenType.END, TokenType.EOF];
+      if (!ends.includes(this.currToken.tokenKind)) this.nextToken();
       return null;
     }
     locate(node, start);

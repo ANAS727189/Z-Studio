@@ -1,5 +1,16 @@
 import {Token, TokenType} from "./token.js";
 
+const UNCLOSED_STRING = 'This string is never closed. Add " at the end';
+
+// Characters people type out of habit from other languages.
+const CHARACTER_HINTS = {
+    "'": 'Strings use double quotes',
+    '`': 'Strings use double quotes',
+    '\u201c': 'Strings use straight quotes, like "this"',
+    '\u201d': 'Strings use straight quotes, like "this"',
+    '#': 'Comments start with //',
+};
+
 class Lexer {
 
     constructor(source){
@@ -42,12 +53,11 @@ class Lexer {
         }
     }
 
-    reportError(message, line, column, suggestion) {
+    reportError(message, line, column) {
         if (this.errorLines.has(line)) return; // later errors on a line are usually fallout from the first
         this.errorLines.add(line);
-        const error = `Lexing error at line ${line}, column ${column}: ${message}${suggestion ? ` [Suggestion: ${suggestion}]` : ''}`;
-        this.errors.push(error);
-        this.diagnostics.push({ line, column, message: suggestion ? `${message}. ${suggestion}` : message });
+        this.errors.push(`Lexing error at line ${line}, column ${column}: ${message}`);
+        this.diagnostics.push({ line, column, message });
     }
 
 
@@ -71,7 +81,7 @@ class Lexer {
             }
 
             if (!foundClosing) {
-                this.reportError('Unterminated comment', this.line, this.column, 'Close with */');
+                this.reportError('This comment is never closed. Add */ at the end', this.line, this.column);
                 while (this.currChar !== '\0') this.nextChar();
                 return false;
             }
@@ -229,13 +239,16 @@ class Lexer {
             const startPos = this.currPos;
             while (this.currChar !== '"') {
                 if (this.currChar === '\r' || this.currChar === '\n' || this.currChar === '\t') {
-                this.reportError('Illegal character in string', this.line, this.column, 'Strings cannot contain newlines or tabs');
+                this.reportError(
+                    this.currChar === '\t' ? "Strings can't contain tabs. Use spaces" : UNCLOSED_STRING,
+                    start_line, start_column
+                );
                 token = new Token('Illegal string', TokenType.ERROR, this.line, this.column);
                 this.nextChar();
                 return token;
                 }
                 if (this.currChar === '\0') {
-                this.reportError('Unterminated string', start_line, start_column, 'Close with "');
+                this.reportError(UNCLOSED_STRING, start_line, start_column);
                 token = new Token('Unterminated string', TokenType.ERROR, start_line, start_column);
                 return token;
                 }
@@ -256,7 +269,8 @@ class Lexer {
         else if (baseChar === 'o') validDigits = /[0-7]/;
 
         if (!validDigits.test(this.currChar)) {
-            this.reportError(`Invalid ${baseChar}-based number`, this.line, this.column, 'Check number format');
+            const wanted = { x: 'a hex digit', b: '0 or 1', o: 'a digit from 0 to 7' }[baseChar];
+            this.reportError(`Expected ${wanted} after 0${baseChar}`, start_line, start_column);
             token = new Token('Invalid number', TokenType.ERROR, start_line, start_column);
             return token;
         }
@@ -275,7 +289,7 @@ class Lexer {
         if (this.peek() === '.') {
             this.nextChar();
             if (!/\d/.test(this.peek())) {
-                this.reportError('Illegal number format', this.line, this.column, 'Decimals need digits after .');
+                this.reportError('Expected a digit after the decimal point', start_line, start_column);
                 token = new Token('Invalid number', TokenType.ERROR, this.line, this.column);
                 this.nextChar();
                 return token;
@@ -304,7 +318,9 @@ class Lexer {
             return token;
         } 
         else {
-            this.reportError(`Unknown token: ${String.fromCodePoint(this.source.codePointAt(this.currPos))}`, start_line, start_column, 'Check syntax');
+            const char = String.fromCodePoint(this.source.codePointAt(this.currPos));
+            const hint = CHARACTER_HINTS[char] ? `. ${CHARACTER_HINTS[char]}` : '';
+            this.reportError(`Unexpected character ${char}${hint}`, start_line, start_column);
             token = new Token('Unknown token', TokenType.ERROR, start_line, start_column);
             this.nextChar();
             return token;
