@@ -58,13 +58,6 @@
 .landing .button-plain { display: inline-block; padding: 0.55rem 0.75rem; color: var(--color-azure); font-weight: 600; }
 .landing .button-plain:hover { color: var(--color-snow); }
 
-/* Code colours */
-.landing .zmm-comment { color: var(--color-dim); }
-.landing .zmm-string { color: #ffc2a8; }
-.landing .zmm-keyword { color: var(--color-azure); }
-.landing .zmm-builtin { color: var(--color-coral); }
-.landing .zmm-number { color: #c9b8ff; }
-
 /* The editor in the hero */
 .landing .try { margin-top: 2rem; border-radius: 1.25rem; background: var(--color-deep); overflow: hidden; }
 .landing .try-programs { display: flex; gap: 0.25rem; padding: 0.75rem 0.75rem 0; overflow-x: auto; scrollbar-width: none; }

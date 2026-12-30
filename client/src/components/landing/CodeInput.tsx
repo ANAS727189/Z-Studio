@@ -1,4 +1,4 @@
-import { highlight } from './highlight';
+import { highlight } from '../code/highlight';
 
 interface CodeInputProps {
   value: string;

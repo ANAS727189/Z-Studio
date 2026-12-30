@@ -182,3 +182,10 @@
   background: rgb(168 85 247 / 0.3);
   border-radius: 2px;
 }
+
+/* Z-- outside Monaco */
+.zmm-comment { color: var(--color-dim); }
+.zmm-string { color: #ffc2a8; }
+.zmm-keyword { color: var(--color-azure); }
+.zmm-builtin { color: var(--color-coral); }
+.zmm-number { color: #c9b8ff; }

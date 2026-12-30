@@ -3,7 +3,7 @@ import { compile, type SourceRange } from '@compiler/compile.js';
 import { compileToWat } from '@compiler/wasm-wat.js';
 import { astRows } from '../../lib/astRows';
 import { colorLine } from '../../lib/outputColors';
-import { highlight } from './highlight';
+import { highlight } from '../code/highlight';
 
 const PROGRAM = `start
   let total = 0

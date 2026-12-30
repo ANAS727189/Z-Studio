@@ -18,6 +18,7 @@ function App() {
         <Routes>
             <Route path = "/" element = {<LandingPage />} />
              <Route path = "/docs" element = {<Docs />} />
+             <Route path = "/docs/:slug" element = {<Docs />} />
             <Route path="/z-studio/code-editor" element = {<CodeEditorPage />}/>
             <Route path="*" element={<NotFound />}/>
         </Routes>

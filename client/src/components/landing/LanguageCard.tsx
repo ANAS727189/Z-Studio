@@ -1,4 +1,4 @@
-import { highlight } from './highlight';
+import { highlight } from '../code/highlight';
 
 const RULES = [
   ['let name = "Z"', 'Text, numbers, booleans and arrays. No types to write.'],

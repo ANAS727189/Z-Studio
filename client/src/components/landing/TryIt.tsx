@@ -5,7 +5,7 @@ import { useRun } from '../../hooks/useRun';
 import ProgramInput from '../Layout/ProgramInput';
 import { encodeShare } from '../../utils/share';
 import CodeInput from './CodeInput';
-import { EDITOR } from './links';
+import { EDITOR } from '../../lib/siteLinks';
 
 const PROGRAMS = ['mandelbrot', 'fizzbuzz', 'bubble-sort', 'hanoi', 'rule-30']
   .map(id => EXAMPLES.find(example => example.id === id)!);

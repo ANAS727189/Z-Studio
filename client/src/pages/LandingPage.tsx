@@ -5,7 +5,7 @@ import LanguageCard from '../components/landing/LanguageCard';
 import LineTrace from '../components/landing/LineTrace';
 import Logo from '../components/landing/Logo';
 import TryIt from '../components/landing/TryIt';
-import { DEMO_VIDEO, EDITOR, GITHUB } from '../components/landing/links';
+import { DEMO_VIDEO, EDITOR, GITHUB } from '../lib/siteLinks';
 import '../components/landing/landing.css';
 
 const LandingPage = () => {
