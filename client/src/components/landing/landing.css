@@ -146,8 +146,10 @@
 @media (min-width: 80rem) {
   .landing .code-input :is(pre, textarea) { font-size: 1rem; }
   .landing .try-output pre { font-size: 1.1875rem; }
+}
+@media (min-width: 104rem) {
   .landing .card { display: grid; grid-template-columns: 1fr 1fr; column-gap: 4rem; }
-  .landing .card > div { grid-template-columns: minmax(0, 23.5rem) minmax(0, 1fr); align-items: baseline; }
+  .landing .card > div { grid-template-columns: minmax(0, 24.5rem) minmax(0, 1fr); align-items: baseline; }
   .landing .card > div:nth-child(2) { border-top: 0; }
   .landing .card > div:last-child:nth-child(odd) { grid-column: 1 / -1; }
 }
